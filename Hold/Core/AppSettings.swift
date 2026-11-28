@@ -50,6 +50,8 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
     @Published var historyLimit: Int { didSet { d.set(historyLimit, forKey: "historyLimit") } }
     @Published var excludedBundleIDs: [String] { didSet { d.set(excludedBundleIDs, forKey: "excludedBundleIDs") } }
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
+    /// Soft system sounds on open and paste. Off by default.
+    @Published var soundEffects: Bool { didSet { d.set(soundEffects, forKey: "soundEffects") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -67,6 +69,7 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         historyLimit = d.object(forKey: "historyLimit") as? Int ?? 500
         excludedBundleIDs = d.stringArray(forKey: "excludedBundleIDs") ?? AppSettings.defaultExcludedApps
         onboardingDone = d.bool(forKey: "onboardingDone")
+        soundEffects = d.bool(forKey: "soundEffects")
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 }

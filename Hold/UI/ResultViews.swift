@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct WindowCard: View {
@@ -7,31 +8,36 @@ struct WindowCard: View {
     let selected: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             ZStack {
-                RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.cardFill)
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.cardGradient)
                 if let t = thumbnail {
                     Image(nsImage: t)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.opacity)
                 } else {
-                    Image(nsImage: icon).resizable().frame(width: 44, height: 44)
+                    Shimmer()
+                    Image(nsImage: icon).resizable().frame(width: 46, height: 46)
+                        .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
                 }
             }
-            .frame(height: 110)
+            .animation(.easeOut(duration: 0.25), value: thumbnail != nil)
+            .frame(height: 116)
             .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(selected ? Theme.selection : Color.white.opacity(0.08), lineWidth: selected ? 3 : 1)
             )
-            .shadow(color: Theme.selection.opacity(selected ? 0.45 : 0), radius: 15)
+            .shadow(color: Theme.selection.opacity(selected ? 0.5 : 0), radius: 16)
+            .shadow(color: .black.opacity(selected ? 0.45 : 0.25), radius: selected ? 14 : 8, y: selected ? 8 : 4)
 
-            HStack(spacing: 6) {
-                Image(nsImage: icon).resizable().frame(width: 15, height: 15)
+            HStack(spacing: 7) {
+                Image(nsImage: icon).resizable().frame(width: 16, height: 16)
                 Text(window.appName)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
             }
@@ -40,7 +46,8 @@ struct WindowCard: View {
                 .foregroundStyle(Theme.label2)
                 .lineLimit(1)
         }
-        .animation(.easeOut(duration: 0.12), value: selected)
+        .scaleEffect(selected ? 1.03 : 1)
+        .animation(Theme.Motion.select, value: selected)
     }
 }
 
@@ -52,15 +59,17 @@ struct ClipRow: View {
     var body: some View {
         HStack(spacing: 12) {
             leading
-                .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.cardFill))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .frame(width: 38, height: 38)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(tint.opacity(0.16)))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title.isEmpty ? " " : item.title)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(primary)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.label1)
-                    .lineLimit(1)
+                    .lineLimit(item.kind == .text ? 2 : 1)
+                    .truncationMode(.tail)
                 Text(meta)
                     .font(.system(size: 11.5))
                     .foregroundStyle(Theme.label3)
@@ -68,23 +77,42 @@ struct ClipRow: View {
             }
             Spacer(minLength: 8)
             if item.pinned {
-                Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+                Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accentTop)
+                    .rotationEffect(.degrees(30))
             }
             if let icon = AppIcons.icon(bundleID: item.sourceBundleID) {
-                Image(nsImage: icon).resizable().frame(width: 18, height: 18)
+                Image(nsImage: icon).resizable().frame(width: 18, height: 18).opacity(selected ? 1 : 0.8)
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 50)
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
         .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(selected ? Theme.selection.opacity(0.16) : Color.clear)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Color.clear))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(selected ? Theme.selection : Color.clear, lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(selected ? Theme.selection.opacity(0.85) : Color.clear, lineWidth: 1.5)
         )
-        .animation(.easeOut(duration: 0.12), value: selected)
+        .animation(Theme.Motion.select, value: selected)
+    }
+
+    private var tint: Color {
+        switch item.kind {
+        case .text: return Color.white
+        case .link: return Theme.selection
+        case .image: return Color(hex: 0xFF7AC8)
+        case .file: return Theme.accent
+        }
+    }
+
+    private var primary: String {
+        if item.kind == .link, let u = URL(string: item.text ?? ""), let host = u.host {
+            let path = u.path.count > 1 ? u.path : ""
+            return host.replacingOccurrences(of: "www.", with: "") + path
+        }
+        return item.title.isEmpty ? " " : item.title
     }
 
     @ViewBuilder private var leading: some View {
@@ -92,8 +120,8 @@ struct ClipRow: View {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(item.kind == .link ? Theme.selection : Theme.label2)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(item.kind == .text ? Theme.label2 : tint)
         }
     }
 
@@ -102,14 +130,14 @@ struct ClipRow: View {
         case .text: return "text.alignleft"
         case .link: return "link"
         case .image: return "photo"
-        case .file: return "doc"
+        case .file: return "doc.fill"
         }
     }
 
     private var meta: String {
         var parts: [String] = []
         switch item.kind {
-        case .link: parts.append(URL(string: item.text ?? "")?.host ?? "Link")
+        case .link: parts.append("Link")
         case .text: parts.append("\((item.text ?? "").count) characters")
         case .image: parts.append("Image")
         case .file: parts.append(item.fileNames.count == 1 ? "File" : "\(item.fileNames.count) files")
@@ -119,7 +147,7 @@ struct ClipRow: View {
         return parts.joined(separator: " · ")
     }
 
-    private static let relative: RelativeDateTimeFormatter = {
+    static let relative: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter()
         f.unitsStyle = .abbreviated
         return f
@@ -133,12 +161,12 @@ struct FileTile: View {
     let selected: Bool
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 7) {
             Image(nsImage: icon)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 56, height: 56)
-                .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                .frame(width: 60, height: 60)
+                .shadow(color: .black.opacity(0.45), radius: 7, y: 4)
             Text(file.name)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(Theme.label1)
@@ -148,16 +176,125 @@ struct FileTile: View {
                 .font(.system(size: 10.5))
                 .foregroundStyle(missing ? Theme.danger : Theme.label3)
         }
-        .padding(10)
-        .frame(width: 112)
+        .padding(11)
+        .frame(width: 118)
         .opacity(missing ? 0.5 : 1)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(selected ? Theme.selection.opacity(0.16) : Theme.cardFill)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Theme.cardGradient))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? Theme.selection : Color.white.opacity(0.06), lineWidth: selected ? 1.5 : 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? Theme.selection : Color.white.opacity(0.07), lineWidth: selected ? 1.5 : 1)
         )
+        .scaleEffect(selected ? 1.03 : 1)
+        .animation(Theme.Motion.select, value: selected)
+    }
+}
+
+/// Space bar preview of the selected item, drawn over the results.
+struct PreviewPane: View {
+    let result: HoldResult
+    @EnvironmentObject var windows: WindowService
+    @EnvironmentObject var clipboard: ClipboardStore
+    @EnvironmentObject var shelf: ShelfStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                headerIcon.frame(width: 22, height: 22)
+                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.label1).lineLimit(1)
+                Spacer()
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.label3).lineLimit(1)
+            }
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(18)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0x1A1824), Color(hex: 0x111018)], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .black.opacity(0.55), radius: 30, y: 16)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+        .padding(.vertical, 12)
+    }
+
+    @ViewBuilder private var headerIcon: some View {
+        switch result {
+        case .window(let w): Image(nsImage: windows.appIcon(for: w)).resizable()
+        case .clip(let c): if let i = AppIcons.icon(bundleID: c.sourceBundleID) { Image(nsImage: i).resizable() } else { Image(systemName: "doc.on.clipboard").foregroundStyle(Theme.accentTop) }
+        case .file(let f): Image(nsImage: shelf.icon(for: f)).resizable()
+        }
+    }
+
+    private var title: String {
+        switch result {
+        case .window(let w): return w.title
+        case .clip(let c): return c.kind == .text ? "Text" : c.title
+        case .file(let f): return f.name
+        }
+    }
+
+    private var subtitle: String {
+        switch result {
+        case .window(let w): return w.appName
+        case .clip(let c): return [c.sourceAppName, ClipRow.relative.localizedString(for: c.createdAt, relativeTo: Date())].compactMap { $0 }.joined(separator: " · ")
+        case .file(let f): return ByteCountFormatter.string(fromByteCount: f.byteSize, countStyle: .file)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch result {
+        case .window(let w):
+            if let t = windows.thumbnails[w.id] {
+                Image(nsImage: t).resizable().aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                Image(nsImage: windows.appIcon(for: w)).resizable().frame(width: 96, height: 96)
+            }
+        case .clip(let c):
+            switch c.kind {
+            case .image:
+                if let img = clipboard.image(for: c) {
+                    Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            case .link:
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(URL(string: c.text ?? "")?.host ?? "Link").font(.system(size: 26, weight: .bold)).foregroundStyle(Theme.label1)
+                    Text(c.text ?? "").font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.selection).lineLimit(4)
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            case .file:
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(clipboard.fileURLs(for: c).prefix(8).enumerated()), id: \.offset) { _, u in
+                        HStack(spacing: 10) {
+                            Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().frame(width: 28, height: 28)
+                            Text(u.lastPathComponent).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.label1)
+                            Spacer()
+                        }
+                    }
+                    Spacer()
+                }
+            case .text:
+                ScrollView {
+                    Text(String((c.text ?? "").prefix(12_000)))
+                        .font(.system(size: 14.5))
+                        .foregroundStyle(Theme.label1)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        case .file(let f):
+            VStack(spacing: 14) {
+                Image(nsImage: shelf.icon(for: f)).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 220, maxHeight: 220)
+                    .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
+                Text(shelf.url(for: f)?.deletingLastPathComponent().path ?? "")
+                    .font(.system(size: 11.5)).foregroundStyle(Theme.label3).lineLimit(1).truncationMode(.middle)
+            }
+        }
     }
 }

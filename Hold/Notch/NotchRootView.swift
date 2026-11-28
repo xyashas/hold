@@ -24,12 +24,27 @@ struct NotchRootView: View {
         let shape = NotchShape(bottomRadius: c.bottomRadius, ear: c.ear)
         let target = c.targetSize(c.shown)
         let fullWidth = c.bodyWidth + 2 * c.ear
+        let open = Double(min(1, max(0, c.openness)))
+        let isPanel = c.shown == .open
 
         return ZStack(alignment: .top) {
+            // depth: a long soft drop shadow plus a faint violet bloom
             shape
                 .fill(Color.black)
-                .shadow(color: .black.opacity(0.65 * Double(min(1, c.openness))), radius: 40, y: 26)
-                .shadow(color: Theme.accent.opacity(0.10 * Double(min(1, c.openness))), radius: 24, y: 10)
+                .shadow(color: .black.opacity(0.7 * open), radius: 46, y: 30)
+                .shadow(color: Theme.accent.opacity((isPanel ? 0.16 : 0.10) * open), radius: 34, y: 14)
+            // the gradient only fades in as it opens, so the collapsed notch stays pure black
+            shape
+                .fill(Theme.panelFill)
+                .opacity(open)
+                .allowsHitTesting(false)
+
+            // a violet glow pooling under the notch, like light leaking out of it
+            RadialGradient(colors: [Theme.accent.opacity(isPanel ? 0.20 : 0.14), Theme.accent.opacity(0.04), .clear],
+                           center: .top, startRadius: 2, endRadius: isPanel ? 460 : 240)
+                .opacity(open)
+                .clipShape(shape)
+                .allowsHitTesting(false)
 
             content
                 .frame(width: target.width, height: target.height, alignment: .top)
@@ -39,10 +54,11 @@ struct NotchRootView: View {
                 .frame(width: fullWidth, height: c.bodyHeight, alignment: .top)
                 .clipShape(shape)
 
+            // hairline edge: invisible where it meets the bezel, brightest at the bottom
             shape
-                .stroke(LinearGradient(colors: [.clear, Color.white.opacity(0.06), Color.white.opacity(0.12)],
+                .stroke(LinearGradient(colors: [.clear, Color.white.opacity(0.07), Color.white.opacity(0.16)],
                                        startPoint: .top, endPoint: .bottom), lineWidth: 1)
-                .opacity(Double(min(1, c.openness)))
+                .opacity(open)
                 .allowsHitTesting(false)
         }
         .frame(width: fullWidth, height: c.bodyHeight)

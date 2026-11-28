@@ -27,6 +27,10 @@ import SwiftUI
             self.app.notch.holdBegan()
         }
         gesture.onRelease = { [weak self] in self?.app.notch.holdEnded() }
+        gesture.onPrime = { [weak self] on in
+            guard let self, self.onboardingWindow?.isVisible != true else { return }
+            self.app.notch.prime(on)
+        }
         gesture.start()
 
         status = StatusItemController(app: app, delegate: self)

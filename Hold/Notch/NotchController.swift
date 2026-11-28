@@ -11,7 +11,11 @@ struct ToastInfo: Equatable {
     var detail: String
     var bundleID: String?
     var symbol: String
+    var image: NSImage?
 }
+
+/// Things you can do to a result from the keyboard or its right-click menu.
+enum CellAction { case activate, copy, pin, remove, reveal }
 
 /// Owns the notch surface: which state it's in, the animated shape values, the panel's
 /// search/selection state, and the keyboard and mouse handling around it.
@@ -29,7 +33,7 @@ struct ToastInfo: Equatable {
     @Published private(set) var geometry: NotchGeometry
 
     // MARK: panel content
-    @Published var query = "" { didSet { if query != oldValue { selection = 0; rebuild() } } }
+    @Published var query = "" { didSet { if query != oldValue { selection = 0; previewing = false; rebuild() } } }
     @Published var tab: PanelTab = .all { didSet { if tab != oldValue { selection = 0; rebuild() } } }
     @Published private(set) var sections: [ResultSection] = []
     @Published var selection = 0
@@ -37,9 +41,25 @@ struct ToastInfo: Equatable {
     @Published private(set) var toast: ToastInfo?
     @Published private(set) var dropMessage: String?
     @Published private(set) var hint: String?
+    /// Space toggles a large preview of the selected item.
+    @Published var previewing = false
 
     private(set) var flat: [HoldResult] = []
     var selectedID: String? { flat.indices.contains(selection) ? flat[selection].id : nil }
+    var selectedResult: HoldResult? { flat.indices.contains(selection) ? flat[selection] : nil }
+
+    /// Footer hints for whatever is selected right now.
+    var footerHints: [(String, String)] {
+        var h: [(String, String)] = [("↑↓", "Navigate")]
+        switch selectedResult {
+        case .window?: h.append(("↩", "Switch"))
+        case .clip?: h += [("↩", "Paste"), ("⌘C", "Copy"), ("⌘P", "Pin")]
+        case .file?: h += [("↩", "Open"), ("⌘C", "Copy")]
+        case nil: break
+        }
+        if selectedResult != nil { h.append(("space", previewing ? "Close preview" : "Preview")) }
+        return h
+    }
 
     unowned let app: AppState
     private let panel: NotchPanel
@@ -53,6 +73,7 @@ struct ToastInfo: Equatable {
     private var holdActive = false
     private var movedDuringHold = false
     private var previousApp: NSRunningApplication?
+    private var primed = false
 
     init(app: AppState) {
         self.app = app
@@ -130,7 +151,9 @@ struct ToastInfo: Equatable {
         query = ""
         tab = .all
         selection = 0
+        previewing = false
         rebuild()
+        sound("Pop")
         Task { await app.windows.refresh() }
         go(.open)
     }
@@ -139,6 +162,7 @@ struct ToastInfo: Equatable {
     func dismiss(restoreFocus: Bool = true) {
         guard mode != .collapsed else { return }
         holdActive = false
+        previewing = false
         let target: NotchMode = app.collect.isActive ? .peek(.tray) : .collapsed
         if mode == .open { handBackFocus(activatePrevious: restoreFocus) }
         go(target)
@@ -174,7 +198,8 @@ struct ToastInfo: Equatable {
         case .image: detail = "Image"
         default: detail = item.title
         }
-        toast = ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill")
+        toast = ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill",
+                          image: item.kind == .image ? app.clipboard.image(for: item) : nil)
         go(.peek(.toast))
         toastTask?.cancel()
         toastTask = after(1.3) { [weak self] in
@@ -194,7 +219,70 @@ struct ToastInfo: Equatable {
 
     // MARK: result actions
 
-    private var selected: HoldResult? { flat.indices.contains(selection) ? flat[selection] : nil }
+    private var selected: HoldResult? { selectedResult }
+
+    func perform(_ action: CellAction, _ id: String) {
+        select(id)
+        switch action {
+        case .activate: activateSelection()
+        case .copy: copySelection()
+        case .pin: pinSelection()
+        case .remove: removeSelection()
+        case .reveal: revealSelection()
+        }
+    }
+
+    private func revealSelection() {
+        guard let r = selected else { return }
+        var urls: [URL] = []
+        switch r {
+        case .file(let f): if let u = app.shelf.url(for: f) { urls = [u] }
+        case .clip(let c): urls = c.kind == .image ? [app.clipboard.imageURL(for: c)].compactMap { $0 } : app.clipboard.fileURLs(for: c)
+        case .window(let w): dismiss(restoreFocus: false); app.windows.activate(w); return
+        }
+        guard !urls.isEmpty else { return }
+        dismiss(restoreFocus: false)
+        NSWorkspace.shared.activateFileViewerSelecting(urls)
+    }
+
+    private func sound(_ name: String) {
+        guard app.settings.soundEffects else { return }
+        NSSound(named: NSSound.Name(name))?.play()
+    }
+
+    /// The notch "breathes in" while the hold gesture is pending, so the short wait feels intentional.
+    func prime(_ on: Bool) {
+        guard mode == .collapsed else { return }
+        if on {
+            guard !primed else { return }
+            primed = true
+            geometry = NotchGeometry.current()
+            resetToNotch()
+            layoutWindow(for: [.peek(.toast)])
+            panel.ignoresMouseEvents = true
+            panel.orderFrontRegardless()
+            let n = geometry.notchSize
+            withAnimation(Theme.Motion.prime) {
+                bodyWidth = n.width + 24
+                bodyHeight = n.height + 6
+                ear = 4
+                openness = 0.2
+            }
+        } else {
+            guard primed else { return }
+            primed = false
+            withAnimation(.easeOut(duration: 0.18)) {
+                bodyWidth = geometry.notchSize.width
+                bodyHeight = geometry.notchSize.height
+                ear = 0
+                openness = 0
+            }
+            pending.append(after(0.25) { [weak self] in
+                guard let self, self.mode == .collapsed, !self.primed else { return }
+                self.panel.orderOut(nil)
+            })
+        }
+    }
 
     func activateSelection() {
         guard let r = selected else { return }
@@ -214,6 +302,7 @@ struct ToastInfo: Equatable {
         let cc = app.clipboard.write(item)
         app.monitor.ignore(changeCount: cc)
         dismiss(restoreFocus: true)
+        sound("Tink")
         guard Permissions.hasAccessibility else { return }
         after(0.12) { KeySender.commandV() }
     }
@@ -275,7 +364,11 @@ struct ToastInfo: Equatable {
         guard mode == .open, e.window === panel || holdActive else { return false }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
         switch e.keyCode {
-        case 53: dismiss(); return true                       // esc
+        case 53:                                              // esc
+            if previewing { previewing = false } else { dismiss() }
+            return true
+        case 49 where query.isEmpty && f.isEmpty && selectedResult != nil: // space
+            previewing.toggle(); return true
         case 125: move(1); return true                        // ↓
         case 126: move(-1); return true                       // ↑
         case 124 where holdActive || query.isEmpty: move(1); return true   // →
@@ -393,8 +486,11 @@ struct ToastInfo: Equatable {
         hoverTask?.cancel()
 
         if old == .collapsed {
-            geometry = new == .peek(.shelfDrop) ? NotchGeometry.primary() : NotchGeometry.current()
-            resetToNotch()
+            if !primed {
+                geometry = new == .peek(.shelfDrop) ? NotchGeometry.primary() : NotchGeometry.current()
+                resetToNotch()
+            }
+            primed = false
         }
         layoutWindow(for: [old, new])
 

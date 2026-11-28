@@ -22,14 +22,22 @@ enum Theme {
     static let fieldFill = Color.white.opacity(0.075)
     static let tabFill = Color.white.opacity(0.10)
     static let separator = Color.white.opacity(0.09)
+    static let hoverFill = Color.white.opacity(0.085)
+
+    /// Panel surface: pure black where it meets the notch, a hint of violet-black at the bottom.
+    static let panelFill = LinearGradient(colors: [.black, .black, Color(hex: 0x0D0B16)], startPoint: .top, endPoint: .bottom)
+    /// Cards and tiles: lit from above.
+    static let cardGradient = LinearGradient(colors: [Color.white.opacity(0.085), Color.white.opacity(0.045)], startPoint: .top, endPoint: .bottom)
+    /// Selected row/card fill.
+    static let selectionGradient = LinearGradient(colors: [Color(hex: 0x4F8CFF, opacity: 0.26), Color(hex: 0x4F8CFF, opacity: 0.14)], startPoint: .top, endPoint: .bottom)
 
     // Notch surface
     enum Notch {
         static let earOpen: CGFloat = 10
         static let radiusPeek: CGFloat = 20
         static let radiusOpen: CGFloat = 26
-        static let openWidth: CGFloat = 840
-        static let openHeight: CGFloat = 500
+        static let openWidth: CGFloat = 880
+        static let openHeight: CGFloat = 540
     }
 
     // Motion
@@ -45,6 +53,10 @@ enum Theme {
         static let quint = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.5)
         /// Back-ease pop for badges.
         static let pop = Animation.spring(response: 0.32, dampingFraction: 0.55)
+        /// Selection and hover moves: quick, no wobble.
+        static var select: Animation { reduce ? .easeOut(duration: 0.12) : .spring(response: 0.26, dampingFraction: 0.86) }
+        /// The notch "breathing in" while the hold gesture is pending.
+        static var prime: Animation { reduce ? .easeOut(duration: 0.15) : .spring(response: 0.22, dampingFraction: 0.6) }
     }
 }
 
@@ -91,5 +103,24 @@ struct Keycap: View {
                 RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
                     .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
             )
+    }
+}
+
+/// Loading placeholder: a soft light band sweeping across.
+struct Shimmer: View {
+    @State private var phase: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(colors: [.clear, Color.white.opacity(0.09), .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: g.size.width * 0.55)
+                .offset(x: phase * g.size.width * 1.4)
+        }
+        .clipped()
+        .allowsHitTesting(false)
+        .onAppear {
+            guard !Theme.Motion.reduce else { return }
+            withAnimation(.linear(duration: 1.25).repeatForever(autoreverses: false)) { phase = 1 }
+        }
     }
 }

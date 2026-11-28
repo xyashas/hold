@@ -7,6 +7,8 @@ import AppKit
     var trigger: NSEvent.ModifierFlags = [.option, .command]
     var onHold: (() -> Void)?
     var onRelease: (() -> Void)?
+    /// true when the trigger goes down (before the 200 ms wait), false if it's cancelled or let go early.
+    var onPrime: ((Bool) -> Void)?
 
     /// True between `onHold` and `onRelease`.
     private(set) var isHeld = false
@@ -42,6 +44,7 @@ import AppKit
             guard !down else { return }
             down = true
             cancelled = false
+            onPrime?(true)
             timer?.cancel()
             timer = after(0.2) { [weak self] in
                 guard let self, self.down, !self.cancelled else { return }
@@ -54,6 +57,8 @@ import AppKit
             if isHeld {
                 isHeld = false
                 onRelease?()
+            } else {
+                onPrime?(false)
             }
         }
     }
@@ -63,5 +68,6 @@ import AppKit
         guard down, !isHeld else { return }
         cancelled = true
         timer?.cancel()
+        onPrime?(false)
     }
 }

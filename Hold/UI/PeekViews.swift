@@ -11,11 +11,20 @@ struct TrayStripView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
-                Circle()
-                    .fill(Theme.accent)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: Theme.accent, radius: pulse ? 6 : 1)
-                    .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true } }
+                ZStack {
+                    if collect.tray.isEmpty {
+                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                            .shadow(color: Theme.accent, radius: pulse ? 7 : 1)
+                    } else {
+                        Circle().stroke(Color.white.opacity(0.14), lineWidth: 3)
+                        Circle().trim(from: 0, to: progress)
+                            .stroke(collect.remaining == 0 ? Theme.success : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    }
+                }
+                .frame(width: 17, height: 17)
+                .animation(Theme.Motion.pop, value: progress)
+                .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true } }
                 Text(headline)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(collect.needsAccessibility ? Theme.warning : Theme.label1)
@@ -61,6 +70,10 @@ struct TrayStripView: View {
         .padding(.horizontal, 18)
     }
 
+    private var progress: CGFloat {
+        collect.tray.isEmpty ? 0 : CGFloat(collect.nextIndex) / CGFloat(collect.tray.count)
+    }
+
     private var headline: String {
         if collect.needsAccessibility { return "Allow Accessibility so ⌘V can paste in order" }
         if collect.tray.isEmpty { return "Collecting" }
@@ -102,7 +115,7 @@ struct TrayChip: View {
         }
         .padding(.leading, 8).padding(.trailing, 11)
         .frame(height: 38)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Theme.cardFill))
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(pasted ? AnyShapeStyle(Theme.success.opacity(0.14)) : AnyShapeStyle(Theme.cardGradient)))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(isNext ? Theme.accent : Color.white.opacity(0.07), lineWidth: isNext ? 1.5 : 1)
@@ -130,6 +143,12 @@ struct ToastView: View {
                 Text(toast?.detail ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.label2).lineLimit(1)
             }
             Spacer(minLength: 6)
+            if let img = toast?.image {
+                Image(nsImage: img).resizable().aspectRatio(contentMode: .fill)
+                    .frame(width: 34, height: 34)
+                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
+            }
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 18))
                 .foregroundStyle(Theme.success)
@@ -150,6 +169,7 @@ struct ToastView: View {
 struct ShelfDropView: View {
     let message: String?
     let notchHeight: CGFloat
+    @State private var bounce = false
 
     var body: some View {
         let done = message != nil
@@ -162,6 +182,8 @@ struct ShelfDropView: View {
                     Image(systemName: done ? "checkmark.circle.fill" : "tray.and.arrow.down.fill")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(done ? Theme.success : Theme.accent)
+                        .offset(y: done || !bounce ? 0 : 4)
+                        .scaleEffect(done ? 1.15 : 1)
                     Text(message ?? "Drop to hold")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.label1)
@@ -171,5 +193,9 @@ struct ShelfDropView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
             .animation(Theme.Motion.pop, value: done)
+            .onAppear {
+                guard !Theme.Motion.reduce else { return }
+                withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { bounce = true }
+            }
     }
 }

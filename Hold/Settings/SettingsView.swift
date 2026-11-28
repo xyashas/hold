@@ -58,6 +58,7 @@ struct SettingsView: View {
                 Toggle("Hover over the notch to open", isOn: $settings.hoverToPeek)
                 Toggle("Show a toast when something is copied", isOn: $settings.copyToasts)
                 Toggle("Launch at login", isOn: $settings.launchAtLogin)
+                Toggle("Play soft sounds on open and paste", isOn: $settings.soundEffects)
             }
         }
         .formStyle(.grouped)
