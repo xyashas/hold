@@ -1,0 +1,72 @@
+// CONTRACT FILE — owned by Claude.
+import AppKit
+import ServiceManagement
+
+/// Which modifier pair opens Hold when held.
+enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
+    case optionCommand, controlOption, controlCommand
+
+    var id: String { rawValue }
+
+    var flags: NSEvent.ModifierFlags {
+        switch self {
+        case .optionCommand: return [.option, .command]
+        case .controlOption: return [.control, .option]
+        case .controlCommand: return [.control, .command]
+        }
+    }
+
+    /// Key symbols in display order, e.g. ["⌥", "⌘"].
+    var symbols: [String] {
+        switch self {
+        case .optionCommand: return ["⌥", "⌘"]
+        case .controlOption: return ["⌃", "⌥"]
+        case .controlCommand: return ["⌃", "⌘"]
+        }
+    }
+
+    var label: String { symbols.joined() }
+}
+
+/// All user preferences. Every property persists to UserDefaults on change.
+@MainActor final class AppSettings: ObservableObject {
+    static let shared = AppSettings()
+
+    static let defaultExcludedApps = [
+        "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop",
+        "com.apple.keychainaccess", "com.apple.Passwords", "com.lastpass.LastPass",
+        "com.dashlane.dashlanephonefinal", "org.keepassxc.keepassxc",
+    ]
+
+    /// Allowed values for `historyLimit`; 0 means unlimited.
+    static let historyLimitOptions = [100, 500, 2000, 0]
+
+    private let d = UserDefaults.standard
+
+    @Published var trigger: TriggerKeys { didSet { d.set(trigger.rawValue, forKey: "trigger") } }
+    @Published var hoverToPeek: Bool { didSet { d.set(hoverToPeek, forKey: "hoverToPeek") } }
+    @Published var copyToasts: Bool { didSet { d.set(copyToasts, forKey: "copyToasts") } }
+    /// Max clipboard items kept (pinned items never count). 0 = unlimited.
+    @Published var historyLimit: Int { didSet { d.set(historyLimit, forKey: "historyLimit") } }
+    @Published var excludedBundleIDs: [String] { didSet { d.set(excludedBundleIDs, forKey: "excludedBundleIDs") } }
+    @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
+    @Published var launchAtLogin: Bool {
+        didSet {
+            do {
+                if launchAtLogin { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                NSLog("Hold: launch at login change failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private init() {
+        trigger = TriggerKeys(rawValue: d.string(forKey: "trigger") ?? "") ?? .optionCommand
+        hoverToPeek = d.object(forKey: "hoverToPeek") as? Bool ?? false
+        copyToasts = d.object(forKey: "copyToasts") as? Bool ?? true
+        historyLimit = d.object(forKey: "historyLimit") as? Int ?? 500
+        excludedBundleIDs = d.stringArray(forKey: "excludedBundleIDs") ?? AppSettings.defaultExcludedApps
+        onboardingDone = d.bool(forKey: "onboardingDone")
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+}

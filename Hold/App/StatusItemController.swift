@@ -1,0 +1,67 @@
+import AppKit
+
+/// The menu-bar item: a template "Notch H" glyph with a small menu.
+@MainActor final class StatusItemController: NSObject, NSMenuDelegate {
+    private let item: NSStatusItem
+    private unowned let app: AppState
+    private weak var delegate: AppDelegate?
+
+    init(app: AppState, delegate: AppDelegate) {
+        self.app = app
+        self.delegate = delegate
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        super.init()
+        if let button = item.button {
+            let img = NSImage(named: "MenuBarIcon")
+                ?? NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Hold")
+            img?.isTemplate = true
+            button.image = img
+            button.setAccessibilityLabel("Hold")
+        }
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let trigger = app.settings.trigger.label
+        add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
+        add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
+        menu.addItem(.separator())
+        add(menu, "Clear Clipboard History…", #selector(clearHistory))
+        add(menu, "Settings…", #selector(openSettings), key: ",")
+        add(menu, "Welcome & Permissions…", #selector(openWelcome))
+        menu.addItem(.separator())
+        add(menu, "Quit Hold", #selector(quit), key: "q")
+    }
+
+    private func add(_ menu: NSMenu, _ title: String, _ action: Selector, key: String = "") {
+        let mi = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        mi.target = self
+        menu.addItem(mi)
+    }
+
+    @objc private func openHold() {
+        // Let the menu finish closing first so the panel can take focus.
+        after(0.15) { [weak self] in self?.app.notch.open() }
+    }
+
+    @objc private func toggleCollect() { app.collect.toggle() }
+
+    @objc private func clearHistory() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Clear clipboard history?"
+        alert.informativeText = "Pinned items are kept. This can't be undone."
+        alert.addButton(withTitle: "Clear")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn {
+            app.clipboard.clear(keepPinned: true)
+        }
+    }
+
+    @objc private func openSettings() { delegate?.showSettings() }
+    @objc private func openWelcome() { delegate?.showOnboarding() }
+    @objc private func quit() { NSApp.terminate(nil) }
+}

@@ -1,0 +1,488 @@
+import AppKit
+import Combine
+import SwiftUI
+
+enum PeekKind: Equatable { case toast, tray, shelfDrop }
+enum NotchMode: Equatable { case collapsed, peek(PeekKind), open }
+
+struct ToastInfo: Equatable {
+    var id = UUID()
+    var title: String
+    var detail: String
+    var bundleID: String?
+    var symbol: String
+}
+
+/// Owns the notch surface: which state it's in, the animated shape values, the panel's
+/// search/selection state, and the keyboard and mouse handling around it.
+@MainActor final class NotchController: ObservableObject {
+    // MARK: animated surface
+    @Published private(set) var mode: NotchMode = .collapsed
+    /// The state whose content is currently rendered (lags `mode` while content cross-fades).
+    @Published private(set) var shown: NotchMode = .collapsed
+    @Published private(set) var bodyWidth: CGFloat = 200
+    @Published private(set) var bodyHeight: CGFloat = 32
+    @Published private(set) var bottomRadius: CGFloat = 9
+    @Published private(set) var ear: CGFloat = 0
+    @Published private(set) var openness: CGFloat = 0
+    @Published private(set) var contentVisible = false
+    @Published private(set) var geometry: NotchGeometry
+
+    // MARK: panel content
+    @Published var query = "" { didSet { if query != oldValue { selection = 0; rebuild() } } }
+    @Published var tab: PanelTab = .all { didSet { if tab != oldValue { selection = 0; rebuild() } } }
+    @Published private(set) var sections: [ResultSection] = []
+    @Published var selection = 0
+    @Published private(set) var focusToken = 0
+    @Published private(set) var toast: ToastInfo?
+    @Published private(set) var dropMessage: String?
+    @Published private(set) var hint: String?
+
+    private(set) var flat: [HoldResult] = []
+    var selectedID: String? { flat.indices.contains(selection) ? flat[selection].id : nil }
+
+    unowned let app: AppState
+    private let panel: NotchPanel
+    private let hotZone: NotchHotZone
+    private var pending: [Task<Void, Never>] = []
+    private var toastTask: Task<Void, Never>?
+    private var hoverTask: Task<Void, Never>?
+    private var dragExitTask: Task<Void, Never>?
+    private var monitors: [Any] = []
+    private var bag = Set<AnyCancellable>()
+    private var holdActive = false
+    private var movedDuringHold = false
+    private var previousApp: NSRunningApplication?
+
+    init(app: AppState) {
+        self.app = app
+        geometry = NotchGeometry.primary()
+        panel = NotchPanel()
+        hotZone = NotchHotZone()
+    }
+
+    // MARK: setup
+
+    func install() {
+        let root = NotchRootView(c: self)
+            .environmentObject(app.clipboard)
+            .environmentObject(app.windows)
+            .environmentObject(app.shelf)
+            .environmentObject(app.collect)
+            .environmentObject(app.settings)
+        let host = NSHostingView(rootView: root)
+        host.sizingOptions = []
+        panel.contentView = host
+
+        resetToNotch()
+        placeHotZone()
+
+        let z = hotZone.zone
+        z.onClick = { [weak self] in self?.notchClicked() }
+        z.onHover = { [weak self] inside in self?.notchHovered(inside) }
+        z.onDragEnter = { [weak self] in self?.dragEntered() }
+        z.onDragExit = { [weak self] in self?.dragExited() }
+        z.onDrop = { [weak self] urls in self?.dropped(urls) ?? false }
+        hotZone.orderFrontRegardless()
+
+        // Keyboard while the panel is open.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
+            let swallow = MainActor.assumeIsolated { self?.handleKey(e) ?? false }
+            return swallow ? nil : e
+        }) { monitors.append(m) }
+        // Clicking anywhere else closes the panel.
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            MainActor.assumeIsolated { if self?.mode == .open { self?.dismiss() } }
+        }) { monitors.append(m) }
+
+        let nc = NotificationCenter.default
+        nc.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .sink { [weak self] _ in self?.screensChanged() }.store(in: &bag)
+        let wnc = NSWorkspace.shared.notificationCenter
+        wnc.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .sink { [weak self] _ in if self?.mode == .open { self?.dismiss() } }.store(in: &bag)
+        wnc.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .sink { [weak self] n in
+                guard let self, self.mode == .open,
+                      let a = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                      a.processIdentifier != getpid() else { return }
+                self.dismiss(restoreFocus: false)
+            }.store(in: &bag)
+
+        // Keep results fresh while open.
+        for pub in [app.clipboard.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                    app.windows.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                    app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
+            pub.receive(on: RunLoop.main).sink { [weak self] in
+                guard let self, self.mode == .open else { return }
+                self.rebuild()
+            }.store(in: &bag)
+        }
+    }
+
+    // MARK: public actions
+
+    func open() {
+        guard mode != .open else { return }
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+            previousApp = front
+        }
+        query = ""
+        tab = .all
+        selection = 0
+        rebuild()
+        Task { await app.windows.refresh() }
+        go(.open)
+    }
+
+    /// Closes the panel. If collect mode is on, it folds back into the tray strip.
+    func dismiss(restoreFocus: Bool = true) {
+        guard mode != .collapsed else { return }
+        holdActive = false
+        let target: NotchMode = app.collect.isActive ? .peek(.tray) : .collapsed
+        if mode == .open { handBackFocus(activatePrevious: restoreFocus) }
+        go(target)
+    }
+
+    func toggle() { mode == .open ? dismiss() : open() }
+
+    func holdBegan() {
+        if mode != .open { open() }
+        holdActive = true
+        movedDuringHold = false
+    }
+
+    func holdEnded() {
+        guard holdActive else { return }
+        holdActive = false
+        if mode == .open && movedDuringHold { activateSelection() }
+    }
+
+    func collectChanged() {
+        if app.collect.isActive {
+            if mode == .open { handBackFocus(activatePrevious: true) }
+            go(.peek(.tray))
+        } else if mode == .peek(.tray) {
+            go(.collapsed)
+        }
+    }
+
+    func showCopied(_ item: ClipItem) {
+        guard mode == .collapsed || mode == .peek(.toast) else { return }
+        let detail: String
+        switch item.kind {
+        case .image: detail = "Image"
+        default: detail = item.title
+        }
+        toast = ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill")
+        go(.peek(.toast))
+        toastTask?.cancel()
+        toastTask = after(1.3) { [weak self] in
+            guard let self, self.mode == .peek(.toast) else { return }
+            self.go(.collapsed)
+        }
+    }
+
+    func select(_ id: String) {
+        if let i = flat.firstIndex(where: { $0.id == id }) { selection = i }
+    }
+
+    func activate(_ id: String) {
+        select(id)
+        activateSelection()
+    }
+
+    // MARK: result actions
+
+    private var selected: HoldResult? { flat.indices.contains(selection) ? flat[selection] : nil }
+
+    func activateSelection() {
+        guard let r = selected else { return }
+        switch r {
+        case .window(let w):
+            dismiss(restoreFocus: false)
+            after(0.05) { [weak self] in self?.app.windows.activate(w) }
+        case .clip(let c):
+            paste(c)
+        case .file(let f):
+            dismiss(restoreFocus: false)
+            if let u = app.shelf.url(for: f) { NSWorkspace.shared.open(u) }
+        }
+    }
+
+    private func paste(_ item: ClipItem) {
+        let cc = app.clipboard.write(item)
+        app.monitor.ignore(changeCount: cc)
+        dismiss(restoreFocus: true)
+        guard Permissions.hasAccessibility else { return }
+        after(0.12) { KeySender.commandV() }
+    }
+
+    private func copySelection() {
+        guard let r = selected else { return }
+        switch r {
+        case .clip(let c):
+            app.monitor.ignore(changeCount: app.clipboard.write(c))
+        case .window(let w):
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(w.title, forType: .string)
+            app.monitor.ignore(changeCount: pb.changeCount)
+        case .file(let f):
+            guard let u = app.shelf.url(for: f) else { return }
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.writeObjects([u as NSURL])
+            app.monitor.ignore(changeCount: pb.changeCount)
+        }
+        dismiss()
+    }
+
+    private func removeSelection() {
+        guard let r = selected else { return }
+        switch r {
+        case .clip(let c): app.clipboard.remove(c.id)
+        case .file(let f): app.shelf.remove(f.id)
+        case .window: return
+        }
+        rebuild()
+        selection = min(selection, max(0, flat.count - 1))
+    }
+
+    private func pinSelection() {
+        if case .clip(let c)? = selected { app.clipboard.togglePin(c.id); rebuild() }
+    }
+
+    // MARK: results
+
+    func rebuild() {
+        sections = SearchEngine.sections(query: query, tab: tab, windows: app.windows.windows,
+                                         clips: app.clipboard.items, files: app.shelf.files)
+        flat = sections.flatMap(\.results)
+        if selection >= flat.count { selection = max(0, flat.count - 1) }
+    }
+
+    private func move(_ d: Int) {
+        guard !flat.isEmpty else { return }
+        selection = min(max(0, selection + d), flat.count - 1)
+        if holdActive { movedDuringHold = true }
+    }
+
+    // MARK: keyboard
+
+    /// Returns true when the key was handled and should not reach the search field.
+    private func handleKey(_ e: NSEvent) -> Bool {
+        guard mode == .open, e.window === panel || holdActive else { return false }
+        let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
+        switch e.keyCode {
+        case 53: dismiss(); return true                       // esc
+        case 125: move(1); return true                        // ↓
+        case 126: move(-1); return true                       // ↑
+        case 124 where holdActive || query.isEmpty: move(1); return true   // →
+        case 123 where holdActive || query.isEmpty: move(-1); return true  // ←
+        case 48: move(f.contains(.shift) ? -1 : 1); return true // tab
+        case 36, 76: activateSelection(); return true          // return
+        case 51 where f == .command: removeSelection(); return true // ⌘⌫
+        default: break
+        }
+        guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
+        switch ch {
+        case "1": tab = .all
+        case "2": tab = .windows
+        case "3": tab = .clipboard
+        case "4": tab = .files
+        case "c":
+            if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
+            copySelection()
+        case "p": pinSelection()
+        case "k": app.collect.toggle()
+        case ",": dismiss(); app.openSettings()
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: notch hot zone
+
+    private func notchClicked() {
+        if mode == .peek(.tray) { open(); return }
+        toggle()
+    }
+
+    private func notchHovered(_ inside: Bool) {
+        hoverTask?.cancel()
+        guard inside, app.settings.hoverToPeek, mode == .collapsed else { return }
+        hoverTask = after(0.3) { [weak self] in self?.open() }
+    }
+
+    private func dragEntered() {
+        dragExitTask?.cancel()
+        dropMessage = nil
+        if mode != .peek(.shelfDrop) {
+            if mode == .open { handBackFocus(activatePrevious: false) }
+            go(.peek(.shelfDrop))
+        }
+        // Grow the drop target to cover the strip the user sees.
+        let s = targetSize(.peek(.shelfDrop))
+        let g = NotchGeometry.primary()
+        hotZone.setFrame(NSRect(x: g.notchRect.midX - s.width / 2, y: g.screenFrame.maxY - s.height,
+                                width: s.width, height: s.height), display: true)
+    }
+
+    private func dragExited() {
+        dragExitTask?.cancel()
+        dragExitTask = after(0.3) { [weak self] in
+            guard let self, self.mode == .peek(.shelfDrop) else { return }
+            self.placeHotZone()
+            self.go(self.app.collect.isActive ? .peek(.tray) : .collapsed)
+        }
+    }
+
+    private func dropped(_ urls: [URL]) -> Bool {
+        dragExitTask?.cancel()
+        let n = app.shelf.add(urls)
+        dropMessage = n == 0 ? "Already held" : (n == 1 ? "Holding 1 file" : "Holding \(n) files")
+        placeHotZone()
+        after(1.0) { [weak self] in
+            guard let self, self.mode == .peek(.shelfDrop) else { return }
+            self.go(self.app.collect.isActive ? .peek(.tray) : .collapsed)
+        }
+        return !urls.isEmpty
+    }
+
+    private func placeHotZone() {
+        let g = NotchGeometry.primary()
+        hotZone.setFrame(g.notchRect, display: true)
+    }
+
+    private func screensChanged() {
+        placeHotZone()
+        if mode == .collapsed { resetToNotch() }
+    }
+
+    // MARK: state machine
+
+    func targetSize(_ m: NotchMode) -> CGSize {
+        let n = geometry.notchSize
+        let sw = geometry.screenFrame.width, sh = geometry.screenFrame.height
+        switch m {
+        case .collapsed: return n
+        case .peek(.toast): return CGSize(width: max(n.width + 150, 340), height: n.height + 48)
+        case .peek(.tray): return CGSize(width: max(n.width + 380, 600), height: n.height + 92)
+        case .peek(.shelfDrop): return CGSize(width: max(n.width + 320, 520), height: n.height + 104)
+        case .open:
+            return CGSize(width: min(Theme.Notch.openWidth, sw * 0.9),
+                          height: min(n.height + Theme.Notch.openHeight, sh * 0.82))
+        }
+    }
+
+    private func radius(_ m: NotchMode) -> CGFloat {
+        switch m {
+        case .collapsed: return geometry.collapsedRadius
+        case .peek: return Theme.Notch.radiusPeek
+        case .open: return Theme.Notch.radiusOpen
+        }
+    }
+
+    private func go(_ new: NotchMode) {
+        guard new != mode else { return }
+        let old = mode
+        mode = new
+        pending.forEach { $0.cancel() }
+        pending.removeAll()
+        hoverTask?.cancel()
+
+        if old == .collapsed {
+            geometry = new == .peek(.shelfDrop) ? NotchGeometry.primary() : NotchGeometry.current()
+            resetToNotch()
+        }
+        layoutWindow(for: [old, new])
+
+        if new == .collapsed {
+            panel.ignoresMouseEvents = true
+        } else {
+            panel.ignoresMouseEvents = new == .peek(.shelfDrop) || new == .peek(.toast)
+            panel.orderFrontRegardless()
+        }
+        if new == .open {
+            panel.makeKeyAndOrderFront(nil)
+        }
+
+        let size = targetSize(new)
+        let closing = new == .collapsed
+        let hadContent = contentVisible
+        if hadContent { withAnimation(Theme.Motion.contentOut) { contentVisible = false } }
+
+        schedule(hadContent ? 0.12 : 0) { [self] in
+            shown = new
+            let anim = closing ? Theme.Motion.close : Theme.Motion.open
+            withAnimation(anim) {
+                bodyWidth = size.width
+                bottomRadius = radius(new)
+                ear = closing ? 0 : Theme.Notch.earOpen
+                openness = closing ? 0 : 1
+            }
+            schedule(closing ? 0 : 0.06) { [self] in
+                withAnimation(anim) { bodyHeight = size.height }
+            }
+            if !closing {
+                schedule(new == .open ? 0.3 : 0.2) { [self] in
+                    withAnimation(Theme.Motion.contentIn) { contentVisible = true }
+                    if new == .open { focusToken += 1 }
+                }
+            }
+            schedule(0.8) { [self] in settle() }
+        }
+    }
+
+    private func schedule(_ s: Double, _ work: @escaping @MainActor () -> Void) {
+        if s <= 0 { work(); return }
+        pending.append(after(s, work))
+    }
+
+    /// After an animation, shrink the window to just what the current state needs
+    /// (so it never blocks clicks it doesn't have to), or hide it when collapsed.
+    private func settle() {
+        if mode == .collapsed {
+            panel.orderOut(nil)
+            shown = .collapsed
+        } else {
+            layoutWindow(for: [mode])
+        }
+    }
+
+    private func resetToNotch() {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) {
+            bodyWidth = geometry.notchSize.width
+            bodyHeight = geometry.notchSize.height
+            bottomRadius = geometry.collapsedRadius
+            ear = 0
+            openness = 0
+            contentVisible = false
+        }
+    }
+
+    /// Sizes the (transparent) window to hold every given state plus room for the shadow,
+    /// anchored to the top edge and centred on the notch.
+    private func layoutWindow(for modes: [NotchMode]) {
+        let sizes = modes.map(targetSize)
+        let pad: CGFloat = modes.contains(.open) ? 70 : 36
+        let w = (sizes.map(\.width).max() ?? 0) + 2 * Theme.Notch.earOpen + 2 * pad
+        let h = (sizes.map(\.height).max() ?? 0) + pad * 1.4
+        let W = (w / 2).rounded(.up) * 2
+        panel.setFrame(NSRect(x: geometry.notchRect.midX - W / 2, y: geometry.screenFrame.maxY - h, width: W, height: h),
+                       display: true)
+    }
+
+    /// The panel takes keyboard focus without activating Hold. Before leaving the open
+    /// state, give focus back so typing and ⌘V land in the app you were using.
+    private func handBackFocus(activatePrevious: Bool) {
+        if panel.isKeyWindow {
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+        if activatePrevious { previousApp?.activate(options: []) }
+    }
+}
