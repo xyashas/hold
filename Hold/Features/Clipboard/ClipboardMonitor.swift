@@ -15,7 +15,7 @@ import os
     private static let pollInterval: TimeInterval = 0.4
     private static let pollTolerance: TimeInterval = 0.1
     private static let maxTextBytes = 1_048_576
-    private static let maxImageDimension = 4096
+    nonisolated private static let maxImageDimension = 4096
 
     private static let skippedTypes: Set<NSPasteboard.PasteboardType> = [
         .holdInternal,

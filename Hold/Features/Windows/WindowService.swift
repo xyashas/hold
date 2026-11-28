@@ -10,20 +10,20 @@ import ScreenCaptureKit
     /// Live thumbnails keyed by window id. Missing entries show the app icon instead.
     @Published private(set) var thumbnails: [CGWindowID: NSImage] = [:]
 
-    private static let logger = Logger(subsystem: "app.hold.Hold", category: "WindowService")
+    nonisolated private static let logger = Logger(subsystem: "app.hold.Hold", category: "WindowService")
 
-    private static let minWindowWidth: CGFloat = 120
-    private static let minWindowHeight: CGFloat = 80
-    private static let cardPixelWidth: CGFloat = 352   // 176 pt × 2
-    private static let cardPixelHeight: CGFloat = 220  // 110 pt × 2
+    nonisolated private static let minWindowWidth: CGFloat = 120
+    nonisolated private static let minWindowHeight: CGFloat = 80
+    nonisolated private static let cardPixelWidth: CGFloat = 352   // 176 pt × 2
+    nonisolated private static let cardPixelHeight: CGFloat = 220  // 110 pt × 2
     private static let maxThumbnailCount = 30
-    private static let maxConcurrentCaptures = 6
+    nonisolated private static let maxConcurrentCaptures = 6
     private static let thumbnailCacheTTL: TimeInterval = 2.0
-    private static let frameMatchTolerance: CGFloat = 2.0
+    nonisolated private static let frameMatchTolerance: CGFloat = 2.0
     private static let maxTrackedWindowIDs = 200
-    private static let axMessagingTimeout: Float = 0.5
+    nonisolated private static let axMessagingTimeout: Float = 0.5
 
-    private static let excludedBundleIDs: Set<String> = [
+    nonisolated private static let excludedBundleIDs: Set<String> = [
         "com.apple.dock",
         "com.apple.WindowServer",
         "com.apple.controlcenter",
@@ -34,7 +34,7 @@ import ScreenCaptureKit
         "com.apple.screencaptureui",
     ]
 
-    private static let excludedAppNames: Set<String> = [
+    nonisolated private static let excludedAppNames: Set<String> = [
         "Dock",
         "Window Server",
         "WindowServer",
