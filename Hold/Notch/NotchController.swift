@@ -446,7 +446,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             guard let self else { return }
             var saved: WindowSession?
             if clear {
-                saved = await self.app.sessions.saveAndClear(from: self.app.windows)
+                saved = await self.saveAndSuck()
             } else {
                 saved = await self.app.sessions.saveCurrent(from: self.app.windows)
             }
@@ -458,6 +458,39 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
                                 symbol: "macwindow", style: .warning)
             }
         }
+    }
+
+    /// Save & Clear Desktop with the windows pulled into the notch.
+    /// Order matters: list + snapshot the windows, cover them with the snapshots, hide the
+    /// real apps underneath (so nothing flickers), then save documents and tabs while the
+    /// snapshots fly. Without Screen Recording (or with Reduce Motion) it just clears.
+    private func saveAndSuck() async -> WindowSession? {
+        await app.windows.refresh()
+        let me = Bundle.main.bundleIdentifier
+        let wins = app.windows.windows.filter { $0.bundleID != me }
+        guard !wins.isEmpty else { return nil }
+
+        var shots: [SuckIntoNotch.Shot] = []
+        if Permissions.hasScreenRecording && !Theme.Motion.reduce {
+            shots = await SuckIntoNotch.capture(wins)
+        }
+        let animation = Task { @MainActor [weak self] in
+            await SuckIntoNotch.play(shots) { self?.gulp() }
+        }
+        // Give the overlay a frame to land before the real windows go.
+        try? await Task.sleep(nanoseconds: 30_000_000)
+        SessionStore.clearDesktop()
+        let saved = await app.sessions.saveCurrent(from: app.windows, prefetched: wins)
+        await animation.value
+        return saved
+    }
+
+    /// The notch swallows: a quick swell and settle as the last window goes in.
+    func gulp() {
+        guard mode == .collapsed else { return }
+        Feel.engage()
+        prime(true)
+        after(0.2) { [weak self] in self?.prime(false) }
     }
 
     // MARK: closing windows

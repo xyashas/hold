@@ -60,14 +60,23 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     // MARK: saving
 
     /// Captures everything on screen right now. Returns nil when there's nothing to save.
-    func saveCurrent(from windowService: WindowService, name: String? = nil) async -> WindowSession? {
+    /// `prefetched`: a window list taken a moment ago. Clear Desktop passes it so the apps can
+    /// be hidden straight away; documents and tabs are still readable once they're hidden.
+    func saveCurrent(from windowService: WindowService, name: String? = nil,
+                     prefetched: [WindowInfo]? = nil) async -> WindowSession? {
         guard !isSaving else { return nil }
         isSaving = true
         defer { isSaving = false }
 
-        await windowService.refresh()
         let me = Bundle.main.bundleIdentifier
-        let wins = windowService.windows.filter { $0.bundleID != me }
+        var wins: [WindowInfo]
+        if let prefetched {
+            wins = prefetched
+        } else {
+            await windowService.refresh()
+            wins = windowService.windows
+        }
+        wins = wins.filter { $0.bundleID != me }
         guard !wins.isEmpty else { return nil }
 
         let keys = wins.map { ($0.id, $0.pid, $0.title) }
