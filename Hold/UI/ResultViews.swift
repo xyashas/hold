@@ -6,6 +6,7 @@ struct WindowCard: View {
     let thumbnail: NSImage?
     let icon: NSImage
     let selected: Bool
+    var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -16,6 +17,9 @@ struct WindowCard: View {
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // A slow push-in on the selected window, like a camera leaning closer.
+                        .scaleEffect(selected ? 1.07 : 1)
+                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.7), value: selected)
                         .transition(.opacity)
                 } else {
                     Shimmer()
@@ -36,12 +40,12 @@ struct WindowCard: View {
 
             HStack(spacing: 7) {
                 Image(nsImage: icon).resizable().frame(width: 16, height: 16)
-                Text(window.appName)
+                Highlight.text(window.appName, query: query)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
             }
-            Text(window.title)
+            Highlight.text(window.title, query: query)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.label2)
                 .lineLimit(1)
@@ -55,6 +59,7 @@ struct ClipRow: View {
     let item: ClipItem
     let image: NSImage?
     let selected: Bool
+    var query = ""
 
     var body: some View {
         HStack(spacing: 12) {
@@ -65,7 +70,7 @@ struct ClipRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(primary)
+                Highlight.text(primary, query: query)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(item.kind == .text ? 2 : 1)
@@ -79,6 +84,8 @@ struct ClipRow: View {
             if item.pinned {
                 Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accentTop)
                     .rotationEffect(.degrees(30))
+                    .transition(.asymmetric(insertion: .scale(scale: 0.2).combined(with: .offset(y: -10)).combined(with: .opacity),
+                                            removal: .scale(scale: 0.5).combined(with: .opacity)))
             }
             if let icon = AppIcons.icon(bundleID: item.sourceBundleID) {
                 Image(nsImage: icon).resizable().frame(width: 18, height: 18).opacity(selected ? 1 : 0.8)
@@ -152,6 +159,7 @@ struct FileTile: View {
     let icon: NSImage
     let missing: Bool
     let selected: Bool
+    var query = ""
 
     var body: some View {
         VStack(spacing: 7) {
@@ -159,8 +167,10 @@ struct FileTile: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: 60, height: 60)
-                .shadow(color: .black.opacity(0.45), radius: 7, y: 4)
-            Text(file.name)
+                .shadow(color: .black.opacity(selected ? 0.6 : 0.45), radius: selected ? 12 : 7, y: selected ? 8 : 4)
+                .offset(y: selected ? -3 : 0)
+                .rotationEffect(.degrees(selected ? -3 : 0))
+            Highlight.text(file.name, query: query)
                 .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(Theme.label1)
                 .lineLimit(1)

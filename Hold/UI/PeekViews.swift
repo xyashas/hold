@@ -127,6 +127,10 @@ struct TrayChip: View {
     var onPick: () -> Void = {}
     var onRemove: () -> Void = {}
     @State private var hovering = false
+    /// A little hop the moment this item is pasted.
+    @State private var hop = false
+    /// The "next up" chip breathes so your eye finds it.
+    @State private var breathe = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -180,8 +184,21 @@ struct TrayChip: View {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(isNext ? Theme.accent : Color.white.opacity(hovering ? 0.16 : 0.07), lineWidth: isNext ? 1.5 : 1)
         )
+        .shadow(color: Theme.accent.opacity(isNext ? (breathe ? 0.55 : 0.2) : 0), radius: breathe ? 12 : 6)
         .scaleEffect(isNext ? 1.04 : (hovering && !pasted ? 1.02 : 1))
+        .offset(y: hop ? -6 : 0)
         .opacity(pasted ? 0.7 : 1)
+        .onChange(of: pasted) { _, now in
+            guard now else { return }
+            withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { hop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { hop = false }
+            }
+        }
+        .onAppear {
+            guard !Theme.Motion.reduce else { return }
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { breathe = true }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .onHover { h in withAnimation(Theme.Motion.select) { hovering = h } }
         .onTapGesture { if !pasted && !isNext { onPick() } }
@@ -206,6 +223,8 @@ struct ToastView: View {
     let toast: ToastInfo?
     let notchHeight: CGFloat
     @State private var popped = false
+    /// 1 → 0 over the toast's lifetime: a hairline that quietly runs out.
+    @State private var life: CGFloat = 1
 
     private var warn: Bool { toast?.style == .warning }
 
@@ -248,11 +267,26 @@ struct ToastView: View {
         }
         .padding(.top, notchHeight + 7)
         .padding(.horizontal, 18)
-        .onAppear { withAnimation(Theme.Motion.pop.delay(0.15)) { popped = true } }
-        .onChange(of: toast?.id) { _, _ in
-            popped = false
-            withAnimation(Theme.Motion.pop.delay(0.05)) { popped = true }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .bottom) {
+            Capsule()
+                .fill(LinearGradient(colors: [(warn ? Theme.warning : Theme.accentTop).opacity(0.0),
+                                              (warn ? Theme.warning : Theme.accentTop).opacity(0.55)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(height: 2)
+                .scaleEffect(x: life, anchor: .leading)
+                .padding(.horizontal, 26)
+                .padding(.bottom, 5)
         }
+        .onAppear { start() }
+        .onChange(of: toast?.id) { _, _ in start() }
+    }
+
+    private func start() {
+        popped = false
+        life = 1
+        withAnimation(Theme.Motion.pop.delay(0.12)) { popped = true }
+        withAnimation(.linear(duration: max(0.3, (toast?.duration ?? 1.3) - 0.2)).delay(0.2)) { life = 0 }
     }
 }
 
@@ -261,6 +295,7 @@ struct ShelfDropView: View {
     let message: String?
     let notchHeight: CGFloat
     @State private var bounce = false
+    @State private var ripple = false
 
     var body: some View {
         let done = message != nil
@@ -273,8 +308,16 @@ struct ShelfDropView: View {
                     Image(systemName: done ? "checkmark.circle.fill" : "tray.and.arrow.down.fill")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(done ? Theme.success : Theme.accent)
+                        .contentTransition(.symbolEffect(.replace))
                         .offset(y: done || !bounce ? 0 : 4)
                         .scaleEffect(done ? 1.15 : 1)
+                        .background {
+                            Circle()
+                                .stroke(Theme.success, lineWidth: 2)
+                                .frame(width: 26, height: 26)
+                                .scaleEffect(ripple ? 3.2 : 0.6)
+                                .opacity(ripple ? 0 : (done ? 0.9 : 0))
+                        }
                     Text(message ?? "Drop to hold")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.label1)
@@ -284,6 +327,11 @@ struct ShelfDropView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
             .animation(Theme.Motion.pop, value: done)
+            .onChange(of: done) { _, now in
+                guard now else { return }
+                ripple = false
+                withAnimation(.easeOut(duration: 0.65)) { ripple = true }
+            }
             .onAppear {
                 guard !Theme.Motion.reduce else { return }
                 withAnimation(.easeInOut(duration: 0.5).repeatForever(autoreverses: true)) { bounce = true }

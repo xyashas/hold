@@ -19,23 +19,28 @@ struct PanelView: View {
                 .modifier(StaggerIn(index: 0, on: c.contentVisible))
 
             TabBar(tab: $c.tab, counts: counts, collecting: collect.isActive, collectCount: collect.tray.count,
-                   onCollect: { collect.toggle() }, onGrab: { c.app.grab.start() })
+                   onCollect: { collect.toggle() }, onGrab: { c.app.grab.start() }, lit: c.litKey)
                 .padding(.top, 12)
                 .modifier(StaggerIn(index: 1, on: c.contentVisible))
 
             ZStack {
                 results
+                    .id(c.tab)
+                    .transition(.asymmetric(insertion: .offset(x: c.tabForward ? 34 : -34).combined(with: .opacity),
+                                            removal: .offset(x: c.tabForward ? -20 : 20).combined(with: .opacity)))
                     .opacity(c.previewing ? 0.25 : 1)
                     .blur(radius: c.previewing ? 6 : 0)
+                    .scaleEffect(c.previewing ? 0.985 : 1)
                 if c.previewing, let r = c.selectedResult {
                     PreviewPane(result: r)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
+                        .transition(.asymmetric(insertion: .scale(scale: 0.92).combined(with: .opacity).combined(with: .offset(y: 10)),
+                                                removal: .scale(scale: 0.96).combined(with: .opacity)))
                 }
             }
-            .animation(Theme.Motion.select, value: c.previewing)
+            .animation(.spring(response: 0.34, dampingFraction: 0.8), value: c.previewing)
 
             Rectangle().fill(Theme.separator).frame(height: 1)
-            FooterHints(hints: c.footerHints)
+            FooterHints(hints: c.footerHints, lit: c.litKey)
                 .frame(height: 42)
                 .animation(Theme.Motion.select, value: c.selectedID)
         }
@@ -104,9 +109,11 @@ struct PanelView: View {
         Group {
             switch r {
             case .window(let w):
-                WindowCard(window: w, thumbnail: windows.thumbnails[w.id], icon: windows.appIcon(for: w), selected: selected)
+                WindowCard(window: w, thumbnail: windows.thumbnails[w.id], icon: windows.appIcon(for: w), selected: selected,
+                           query: c.query)
             case .clip(let item):
-                ClipRow(item: item, image: item.kind == .image ? clipboard.image(for: item) : nil, selected: selected)
+                ClipRow(item: item, image: item.kind == .image ? clipboard.image(for: item) : nil, selected: selected,
+                        query: c.query)
                     .background {
                         if selected {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -119,10 +126,23 @@ struct PanelView: View {
                     }
                     .onDrag { dragProvider(for: item) }
             case .file(let f):
-                FileTile(file: f, icon: shelf.icon(for: f), missing: shelf.isMissing(f), selected: selected)
+                FileTile(file: f, icon: shelf.icon(for: f), missing: shelf.isMissing(f), selected: selected, query: c.query)
                     .onDrag { shelf.url(for: f).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
             }
         }
+        // Pressed: a quick dip and glow before the action runs.
+        .scaleEffect(c.firingID == r.id ? 0.965 : 1)
+        .brightness(c.firingID == r.id ? 0.07 : 0)
+        .animation(.spring(response: 0.16, dampingFraction: 0.55), value: c.firingID == r.id)
+        .overlay(alignment: .topTrailing) {
+            if c.copiedID == r.id {
+                CopiedTag()
+                    .offset(x: -8, y: 8)
+                    .transition(.scale(scale: 0.4, anchor: .topTrailing).combined(with: .opacity))
+            }
+        }
+        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.97)),
+                                removal: .opacity.combined(with: .offset(x: -28)).combined(with: .scale(scale: 0.96))))
         .id(r.id)
         .contentShape(Rectangle())
         .onHover { inside in if inside { c.hoverSelect(r.id) } }
@@ -172,6 +192,7 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(text.isEmpty ? Theme.label2 : Theme.accentTop)
+                .symbolEffect(.bounce, value: text.isEmpty)
             TextField("", text: $text, prompt: Text("Search windows, clipboard and files").foregroundColor(Theme.label3))
                 .textFieldStyle(.plain)
                 .font(.system(size: 21, weight: .medium))
@@ -214,6 +235,7 @@ struct TabBar: View {
     var collectCount = 0
     let onCollect: () -> Void
     var onGrab: () -> Void = {}
+    var lit: String? = nil
     @Namespace private var ns
 
     private func symbol(_ t: PanelTab) -> String {
@@ -235,6 +257,8 @@ struct TabBar: View {
                         Text("\(n)")
                             .font(.system(size: 10.5, weight: .bold, design: .rounded))
                             .foregroundStyle(tab == t ? Theme.label2 : Theme.label3)
+                            .contentTransition(.numericText(value: Double(n)))
+                            .animation(Theme.Motion.pop, value: n)
                     }
                 }
                 .foregroundStyle(tab == t ? Theme.label1 : Theme.label2)
@@ -260,7 +284,7 @@ struct TabBar: View {
                     Text("Grab")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
-                    Keycap(label: "⌘G", size: 18)
+                    Keycap(label: "⌘G", size: 18, lit: lit == "⌘G")
                 }
                 .padding(.leading, 11).padding(.trailing, 5)
                 .frame(height: 30)
@@ -278,7 +302,7 @@ struct TabBar: View {
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(collecting ? Color.white : Theme.label1)
                         .contentTransition(.numericText())
-                    Keycap(label: "⌘K", size: 18)
+                    Keycap(label: "⌘K", size: 18, lit: lit == "⌘K")
                 }
                 .padding(.leading, 11).padding(.trailing, 5)
                 .frame(height: 30)
@@ -295,10 +319,11 @@ struct TabBar: View {
 
 struct FooterHints: View {
     let hints: [(String, String)]
+    var lit: String? = nil
 
     var body: some View {
         HStack(spacing: 16) {
-            ForEach(Array(hints.enumerated()), id: \.offset) { _, h in hint(h.0, h.1) }
+            ForEach(hints, id: \.0) { h in hint(h.0, h.1) }
             Spacer()
             hint("esc", "Close")
         }
@@ -306,16 +331,34 @@ struct FooterHints: View {
 
     private func hint(_ k: String, _ label: String) -> some View {
         HStack(spacing: 5) {
-            Keycap(label: k, size: 18)
-            Text(label).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.label3)
+            Keycap(label: k, size: 18, lit: lit == k)
+            Text(label).font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(lit == k ? Theme.label1 : Theme.label3)
+                .contentTransition(.interpolate)
         }
-        .transition(.opacity)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
+        .animation(.easeOut(duration: 0.15), value: lit == k)
+    }
+}
+
+/// The little "Copied" tag that pops onto a result after ⌘C.
+struct CopiedTag: View {
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "checkmark").font(.system(size: 9.5, weight: .heavy))
+            Text("Copied").font(.system(size: 11, weight: .bold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 9).frame(height: 22)
+        .background(Capsule().fill(Theme.success))
+        .shadow(color: Theme.success.opacity(0.55), radius: 10)
     }
 }
 
 struct EmptyState: View {
     let query: String
     let tab: PanelTab
+    @State private var float = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -325,8 +368,15 @@ struct EmptyState: View {
                 Image(systemName: query.isEmpty ? symbol : "magnifyingglass")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(Theme.accentTop)
+                    .contentTransition(.symbolEffect(.replace))
             }
+            .offset(y: float ? -4 : 2)
+            .shadow(color: Theme.accent.opacity(float ? 0.45 : 0.15), radius: float ? 18 : 8)
             .padding(.bottom, 4)
+            .onAppear {
+                guard !Theme.Motion.reduce else { return }
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) { float = true }
+            }
             Text(query.isEmpty ? emptyTitle : "Nothing matches \u{201C}\(query)\u{201D}")
                 .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.label1)
             Text(query.isEmpty ? emptyDetail : "Try fewer letters, or another tab.")

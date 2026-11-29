@@ -100,26 +100,47 @@ struct StaggerIn: ViewModifier {
     }
 }
 
-/// Small physical-looking key cap (⌥, ⌘, ↩ …).
+/// Small physical-looking key cap (⌥, ⌘, ↩ …). `lit` presses it down and tints it,
+/// so the hint you're using visibly reacts to your keyboard.
 struct Keycap: View {
     let label: String
     var size: CGFloat = 20
+    var lit = false
 
     var body: some View {
         Text(label)
             .font(.system(size: size * 0.52, weight: .semibold, design: .rounded))
-            .foregroundStyle(Theme.label2)
+            .foregroundStyle(lit ? Color.white : Theme.label2)
             .padding(.horizontal, size * 0.28)
             .frame(minWidth: size, minHeight: size)
             .background(
                 RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                    .fill(Color.white.opacity(0.10))
-                    .shadow(color: .black.opacity(0.5), radius: 0, y: 1)
+                    .fill(lit ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.10)))
+                    .shadow(color: .black.opacity(lit ? 0 : 0.5), radius: 0, y: 1)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                    .strokeBorder(Color.white.opacity(lit ? 0.3 : 0.12), lineWidth: 0.5)
             )
+            .shadow(color: Theme.accent.opacity(lit ? 0.6 : 0), radius: 8)
+            .offset(y: lit ? 1 : 0)
+            .scaleEffect(lit ? 0.94 : 1)
+            .animation(.spring(response: 0.18, dampingFraction: 0.6), value: lit)
+    }
+}
+
+/// Text with the parts that match the search query picked out in the accent colour.
+enum Highlight {
+    static func text(_ s: String, query: String) -> Text {
+        let tokens = query.split(whereSeparator: \.isWhitespace).map(String.init).filter { $0.count >= 1 }
+        guard !tokens.isEmpty else { return Text(s) }
+        var a = AttributedString(s)
+        for t in tokens {
+            guard let r = a.range(of: t, options: [.caseInsensitive, .diacriticInsensitive]) else { continue }
+            a[r].foregroundColor = Theme.accentTop
+            a[r].backgroundColor = Theme.accent.opacity(0.22)
+        }
+        return Text(a)
     }
 }
 

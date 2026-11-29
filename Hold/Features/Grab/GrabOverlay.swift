@@ -48,6 +48,7 @@ final class GrabSelectionView: NSView {
     private let scanClip = CALayer()
     private let scanBand = CAGradientLayer()
     private let flash = CAShapeLayer()
+    private let guides = CAShapeLayer()
     private let sizePill = Pill()
     private let hintPill = Pill()
 
@@ -116,6 +117,12 @@ final class GrabSelectionView: NSView {
         flash.opacity = 0
         root.addSublayer(flash)
 
+        guides.fillColor = nil
+        guides.strokeColor = NSColor.white.withAlphaComponent(0.22).cgColor
+        guides.lineWidth = 1
+        guides.lineDashPattern = [2, 4]
+        root.addSublayer(guides)
+
         for pill in [sizePill, hintPill] { addSubview(pill) }
         hintPill.set(text: "Drag over any text to grab it", keys: ["space", "esc"], keyLabels: ["move", "cancel"])
         sizePill.set(text: "", keys: [], keyLabels: [])
@@ -155,7 +162,25 @@ final class GrabSelectionView: NSView {
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
     override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
-    override func mouseMoved(with event: NSEvent) { NSCursor.crosshair.set() }
+    override func mouseMoved(with event: NSEvent) {
+        NSCursor.crosshair.set()
+        drawGuides(at: convert(event.locationInWindow, from: nil))
+    }
+
+    /// Hairline crosshair across the whole screen, so you can line the box up with the text.
+    private func drawGuides(at p: CGPoint?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let p, anchor == nil, !locked {
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: 0, y: p.y.rounded() + 0.5)); path.addLine(to: CGPoint(x: bounds.width, y: p.y.rounded() + 0.5))
+            path.move(to: CGPoint(x: p.x.rounded() + 0.5, y: 0)); path.addLine(to: CGPoint(x: p.x.rounded() + 0.5, y: bounds.height))
+            guides.path = path
+        } else {
+            guides.path = nil
+        }
+        CATransaction.commit()
+    }
 
     // MARK: mouse + keys
 
@@ -166,6 +191,7 @@ final class GrabSelectionView: NSView {
         anchor = p
         current = p
         lastDrag = p
+        drawGuides(at: nil)
         fadeHint(out: true)
         redraw()
     }

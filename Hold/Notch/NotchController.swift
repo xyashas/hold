@@ -17,6 +17,8 @@ struct ToastInfo: Equatable {
     var style: ToastStyle = .success
     /// Small trailing label, e.g. "4 lines".
     var badge: String?
+    /// How long it stays up; drives the thin countdown line under it.
+    var duration: Double = 1.3
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
@@ -38,8 +40,32 @@ enum CellAction { case activate, copy, pin, remove, reveal }
     @Published private(set) var geometry: NotchGeometry
 
     // MARK: panel content
-    @Published var query = "" { didSet { if query != oldValue { selection = 0; previewing = false; rebuild() } } }
-    @Published var tab: PanelTab = .all { didSet { if tab != oldValue { selection = 0; rebuild() } } }
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            selection = 0
+            previewing = false
+            withAnimation(.easeOut(duration: 0.18)) { rebuild() }
+        }
+    }
+    @Published var tab: PanelTab = .all {
+        didSet {
+            guard tab != oldValue else { return }
+            let order = PanelTab.allCases
+            tabForward = (order.firstIndex(of: tab) ?? 0) > (order.firstIndex(of: oldValue) ?? 0)
+            selection = 0
+            rebuild()
+        }
+    }
+    /// Which way the results slide when the tab changes.
+    @Published private(set) var tabForward = true
+    /// The result that was just activated: it dips and glows for a beat before the action runs.
+    @Published private(set) var firingID: String?
+    /// The result that was just copied with ⌘C: shows a "Copied" tag before the panel closes.
+    @Published private(set) var copiedID: String?
+    /// The footer keycap matching the key you just pressed lights up.
+    @Published private(set) var litKey: String?
+    private var litTask: Task<Void, Never>?
     @Published private(set) var sections: [ResultSection] = []
     @Published var selection = 0
     @Published private(set) var focusToken = 0
@@ -162,8 +188,11 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         tab = .all
         selection = 0
         previewing = false
+        firingID = nil
+        copiedID = nil
         rebuild()
         sound("Pop")
+        Feel.tick()
         Task { await app.windows.refresh() }
         go(.open)
     }
@@ -226,6 +255,8 @@ enum CellAction { case activate, copy, pin, remove, reveal }
 
     private func showToast(_ info: ToastInfo, duration: Double = 1.3) {
         guard mode == .collapsed || mode == .peek(.toast) else { return }
+        var info = info
+        info.duration = duration
         toast = info
         go(.peek(.toast))
         toastTask?.cancel()
@@ -317,8 +348,20 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         }
     }
 
+    /// Runs the selected result's main action after a short press animation, so you see
+    /// which one you picked before the panel folds away.
     func activateSelection() {
-        guard let r = selected else { return }
+        guard let r = selected, firingID == nil else { return }
+        firingID = r.id
+        Feel.tick()
+        after(0.11) { [weak self] in
+            guard let self else { return }
+            self.firingID = nil
+            self.run(r)
+        }
+    }
+
+    private func run(_ r: HoldResult) {
         switch r {
         case .window(let w):
             dismiss(restoreFocus: false)
@@ -336,13 +379,14 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         app.monitor.ignore(changeCount: cc)
         dismiss(restoreFocus: true)
         sound("Tink")
-        Feel.tick()
         guard Permissions.hasAccessibility else { return }
         after(0.12) { KeySender.commandV() }
     }
 
     private func copySelection() {
         guard let r = selected else { return }
+        withAnimation(Theme.Motion.pop) { copiedID = r.id }
+        Feel.tick()
         switch r {
         case .clip(let c):
             app.monitor.ignore(changeCount: app.clipboard.write(c))
@@ -358,7 +402,12 @@ enum CellAction { case activate, copy, pin, remove, reveal }
             pb.writeObjects([u as NSURL])
             app.monitor.ignore(changeCount: pb.changeCount)
         }
-        dismiss()
+        // Let the "Copied" tag land before folding away.
+        after(0.42) { [weak self] in
+            guard let self, self.copiedID == r.id else { return }
+            self.dismiss()
+            self.copiedID = nil
+        }
     }
 
     private func removeSelection() {
@@ -368,12 +417,28 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case .file(let f): app.shelf.remove(f.id)
         case .window: return
         }
-        rebuild()
-        selection = min(selection, max(0, flat.count - 1))
+        Feel.tick()
+        withAnimation(Theme.Motion.quint) {
+            rebuild()
+            selection = min(selection, max(0, flat.count - 1))
+        }
     }
 
     private func pinSelection() {
-        if case .clip(let c)? = selected { app.clipboard.togglePin(c.id); rebuild() }
+        guard case .clip(let c)? = selected else { return }
+        Feel.tick()
+        withAnimation(Theme.Motion.pop) {
+            app.clipboard.togglePin(c.id)
+            rebuild()
+            select("c\(c.id.uuidString)")
+        }
+    }
+
+    /// Lights the matching footer keycap for a moment.
+    private func light(_ key: String) {
+        litTask?.cancel()
+        litKey = key
+        litTask = after(0.16) { [weak self] in self?.litKey = nil }
     }
 
     // MARK: results
@@ -402,35 +467,39 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
         switch e.keyCode {
         case 53:                                              // esc
+            light("esc")
             if previewing { previewing = false } else { dismiss() }
             return true
         case 49 where query.isEmpty && f.isEmpty && selectedResult != nil: // space
+            light("space")
             previewing.toggle(); return true
-        case 125: move(1); return true                        // ↓
-        case 126: move(-1); return true                       // ↑
-        case 124 where holdActive || query.isEmpty: move(1); return true   // →
-        case 123 where holdActive || query.isEmpty: move(-1); return true  // ←
-        case 48: move(f.contains(.shift) ? -1 : 1); return true // tab
-        case 36, 76: activateSelection(); return true          // return
+        case 125: light("↑↓"); move(1); return true            // ↓
+        case 126: light("↑↓"); move(-1); return true           // ↑
+        case 124 where holdActive || query.isEmpty: light("↑↓"); move(1); return true   // →
+        case 123 where holdActive || query.isEmpty: light("↑↓"); move(-1); return true  // ←
+        case 48: light("↑↓"); move(f.contains(.shift) ? -1 : 1); return true // tab
+        case 36, 76: light("↩"); activateSelection(); return true // return
         case 51 where f == .command: removeSelection(); return true // ⌘⌫
         default: break
         }
         // G while holding the trigger keys, or ⌘G: grab text from the screen.
         if e.charactersIgnoringModifiers?.lowercased() == "g", f == .command || (holdActive && !f.contains(.shift)) {
+            light("⌘G")
             app.grab.start()
             return true
         }
         guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
         switch ch {
-        case "1": tab = .all
-        case "2": tab = .windows
-        case "3": tab = .clipboard
-        case "4": tab = .files
+        case "1": withAnimation(Theme.Motion.select) { tab = .all }
+        case "2": withAnimation(Theme.Motion.select) { tab = .windows }
+        case "3": withAnimation(Theme.Motion.select) { tab = .clipboard }
+        case "4": withAnimation(Theme.Motion.select) { tab = .files }
         case "c":
             if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
+            light("⌘C")
             copySelection()
-        case "p": pinSelection()
-        case "k": app.collect.toggle()
+        case "p": light("⌘P"); pinSelection()
+        case "k": light("⌘K"); app.collect.toggle()
         case ",": dismiss(); app.openSettings()
         default: return false
         }
