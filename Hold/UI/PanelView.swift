@@ -86,6 +86,21 @@ struct PanelView: View {
                     .foregroundStyle(Theme.label3)
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background(Capsule().fill(Color.white.opacity(0.06)))
+                if s.id == "windows" {
+                    Spacer()
+                    Button { c.saveSession(clear: false) } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.stack.3d.down.right").font(.system(size: 10.5, weight: .bold))
+                            Text("Save as session").font(.system(size: 11.5, weight: .semibold))
+                            Keycap(label: "⌘S", size: 16, lit: c.litKey == "⌘S")
+                        }
+                        .foregroundStyle(Theme.label2)
+                        .padding(.leading, 9).padding(.trailing, 4).frame(height: 24)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .help("Save every open window and browser tab. ⌘⇧S also clears your desktop.")
+                }
             }
             .padding(.leading, 4)
             switch s.style {
@@ -128,6 +143,19 @@ struct PanelView: View {
                         }
                     }
                     .onDrag { dragProvider(for: item) }
+            case .session(let s):
+                SessionRow(session: s, selected: selected, query: c.query)
+                    .equatable()
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Theme.selectionGradient)
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Theme.selection.opacity(0.85), lineWidth: 1.5))
+                                .shadow(color: Theme.selection.opacity(0.25), radius: 10)
+                                .matchedGeometryEffect(id: "clipSelection", in: selectionNS)
+                        }
+                    }
             case .file(let f):
                 FileTile(file: f, icon: shelf.icon(for: f), missing: shelf.isMissing(f), selected: selected, query: c.query)
                     .equatable()
@@ -167,6 +195,12 @@ struct PanelView: View {
             if item.kind == .file || item.kind == .image { Button("Show in Finder") { c.perform(.reveal, r.id) } }
             Divider()
             Button("Delete", role: .destructive) { c.perform(.remove, r.id) }
+        case .session:
+            Button("Restore") { c.perform(.activate, r.id) }
+            Button("Rename…") { c.perform(.rename, r.id) }
+            Button("Copy All Links") { c.perform(.copy, r.id) }
+            Divider()
+            Button("Delete Session", role: .destructive) { c.perform(.remove, r.id) }
         case .file:
             Button("Open") { c.perform(.activate, r.id) }
             Button("Copy") { c.perform(.copy, r.id) }

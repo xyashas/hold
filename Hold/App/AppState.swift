@@ -8,6 +8,7 @@ import Combine
     let monitor: ClipboardMonitor
     let windows: WindowService
     let shelf: ShelfStore
+    let sessions: SessionStore
     let gestureEvents: GestureEvents
     private(set) var collect: CollectController!
     private(set) var notch: NotchController!
@@ -24,6 +25,7 @@ import Combine
         monitor = ClipboardMonitor(store: clipboard)
         windows = WindowService()
         shelf = ShelfStore()
+        sessions = SessionStore()
         gestureEvents = GestureEvents()
         collect = CollectController(app: self)
         notch = NotchController(app: self)

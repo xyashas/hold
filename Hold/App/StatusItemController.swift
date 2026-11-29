@@ -29,6 +29,8 @@ import AppKit
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
         add(menu, "Grab Text from Screen   (\(trigger)G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
+        add(menu, "Save Window Session", #selector(saveSession))
+        add(menu, "Save Session & Clear Desktop", #selector(saveAndClear))
         menu.addItem(.separator())
         add(menu, "Clear Clipboard History…", #selector(clearHistory))
         add(menu, "Settings…", #selector(openSettings), key: ",")
@@ -49,6 +51,9 @@ import AppKit
     }
 
     @objc private func toggleCollect() { app.collect.toggle() }
+
+    @objc private func saveSession() { app.notch.saveSession(clear: false) }
+    @objc private func saveAndClear() { app.notch.saveSession(clear: true) }
 
     @objc private func grabText() {
         // Wait for the menu to close so the overlay can take the mouse.

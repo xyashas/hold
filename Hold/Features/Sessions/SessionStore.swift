@@ -1,0 +1,350 @@
+import AppKit
+import ApplicationServices
+
+/// Window sessions: save every open window (and every browser tab) as one named session,
+/// then bring the whole setup back later: apps reopen, documents reopen, tabs come back,
+/// and each window returns to where it was.
+
+struct SessionWindow: Codable, Equatable {
+    var bundleID: String?
+    var appName: String
+    var title: String
+    /// Global, top-left origin (the same space as CGWindowList and Accessibility).
+    var frame: CGRect
+    /// File URL of the document the window shows, when the app reports one.
+    var document: String?
+}
+
+struct SessionTab: Codable, Hashable {
+    var url: String
+    var title: String
+}
+
+struct BrowserWindowTabs: Codable, Hashable {
+    var bundleID: String
+    var tabs: [SessionTab]
+}
+
+struct WindowSession: Identifiable, Codable, Equatable, Hashable {
+    func hash(into h: inout Hasher) { h.combine(id); h.combine(name) }
+
+    var id = UUID()
+    var name: String
+    var createdAt = Date()
+    var windows: [SessionWindow]
+    var browserWindows: [BrowserWindowTabs] = []
+
+    var tabCount: Int { browserWindows.reduce(0) { $0 + $1.tabs.count } }
+    /// Distinct apps, most windows first.
+    var bundleIDs: [String] {
+        var counts: [String: Int] = [:]
+        for w in windows { if let b = w.bundleID { counts[b, default: 0] += 1 } }
+        return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
+    }
+    /// "9 windows · 23 tabs".
+    var summary: String {
+        var parts = [windows.count == 1 ? "1 window" : "\(windows.count) windows"]
+        if tabCount > 0 { parts.append(tabCount == 1 ? "1 tab" : "\(tabCount) tabs") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+@MainActor final class SessionStore: ObservableObject {
+    @Published private(set) var sessions: [WindowSession] = []
+    @Published private(set) var isSaving = false
+
+    private let file = AppPaths.support.appendingPathComponent("sessions.json")
+
+    init() { load() }
+
+    // MARK: saving
+
+    /// Captures everything on screen right now. Returns nil when there's nothing to save.
+    func saveCurrent(from windowService: WindowService, name: String? = nil) async -> WindowSession? {
+        guard !isSaving else { return nil }
+        isSaving = true
+        defer { isSaving = false }
+
+        await windowService.refresh()
+        let me = Bundle.main.bundleIdentifier
+        let wins = windowService.windows.filter { $0.bundleID != me }
+        guard !wins.isEmpty else { return nil }
+
+        let keys = wins.map { ($0.id, $0.pid, $0.title) }
+        let browsers = Set(wins.compactMap(\.bundleID)).filter { Browsers.kind(for: $0) != nil }
+        var docs: [CGWindowID: String] = [:]
+        if Permissions.hasAccessibility { docs = await Task.detached { Self.documents(for: keys) }.value }
+        let tabs = await Task.detached { Browsers.readTabs(of: Array(browsers)) }.value
+
+        let session = WindowSession(
+            name: name ?? Self.defaultName(for: wins.map(\.appName)),
+            windows: wins.map { SessionWindow(bundleID: $0.bundleID, appName: $0.appName, title: $0.title,
+                                              frame: $0.frame, document: docs[$0.id]) },
+            browserWindows: tabs)
+        sessions.insert(session, at: 0)
+        persist()
+        return session
+    }
+
+    /// Saves, then hides every app in the session so the desktop is clear.
+    func saveAndClear(from windowService: WindowService) async -> WindowSession? {
+        guard let s = await saveCurrent(from: windowService) else { return nil }
+        let ids = Set(s.bundleIDs)
+        for app in NSWorkspace.shared.runningApplications where app.bundleIdentifier.map(ids.contains) == true {
+            app.hide()
+        }
+        return s
+    }
+
+    // MARK: restoring
+
+    func restore(_ s: WindowSession) {
+        let ws = NSWorkspace.shared
+        let byApp = Dictionary(grouping: s.windows.filter { $0.bundleID != nil }, by: { $0.bundleID! })
+
+        for (bundleID, windows) in byApp {
+            guard let appURL = ws.urlForApplication(withBundleIdentifier: bundleID) else { continue }
+            let docs = windows.compactMap { $0.document.flatMap(URL.init(string:)) }.filter(\.isFileURL)
+                .filter { FileManager.default.fileExists(atPath: $0.path) }
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.activates = false
+            if !docs.isEmpty {
+                ws.open(docs, withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
+            } else if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
+                running.unhide()
+            } else if Browsers.kind(for: bundleID) == nil {
+                ws.openApplication(at: appURL, configuration: cfg, completionHandler: nil)
+            }
+        }
+
+        // Tabs: skip anything already open, so restoring twice doesn't duplicate.
+        let browserWindows = s.browserWindows
+        Task.detached {
+            Browsers.reopen(browserWindows)
+        }
+
+        // Put windows back where they were once the apps have had a moment to open them.
+        let plan: [(String, [SessionWindow])] = byApp.map { ($0.key, $0.value) }
+        for delay in [1.6, 4.0] {
+            after(delay) {
+                let targets: [(pid_t, [SessionWindow])] = plan.compactMap { bundleID, wins in
+                    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first.map { ($0.processIdentifier, wins) }
+                }
+                guard Permissions.hasAccessibility else { return }
+                Task.detached { Self.place(targets) }
+            }
+        }
+    }
+
+    // MARK: editing
+
+    func remove(_ id: UUID) {
+        sessions.removeAll { $0.id == id }
+        persist()
+    }
+
+    func rename(_ id: UUID, to name: String) {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty, let i = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[i].name = n
+        persist()
+    }
+
+    // MARK: persistence
+
+    private func load() {
+        guard let data = try? Data(contentsOf: file) else { return }
+        sessions = (try? JSONDecoder().decode([WindowSession].self, from: data)) ?? []
+    }
+
+    private func persist() {
+        let snapshot = sessions
+        let url = file
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: url, options: .atomic) }
+        }
+    }
+
+    private static func defaultName(for apps: [String]) -> String {
+        var counts: [String: Int] = [:]
+        for a in apps { counts[a, default: 0] += 1 }
+        let top = counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
+        let f = DateFormatter()
+        f.dateFormat = "EEE h:mm a"
+        let head = top.prefix(2).joined(separator: ", ")
+        let more = top.count > 2 ? " +\(top.count - 2)" : ""
+        return "\(head)\(more) · \(f.string(from: Date()))"
+    }
+
+    // MARK: Accessibility helpers (off the main thread)
+
+    private nonisolated static func axWindows(_ pid: pid_t) -> [AXUIElement] {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let list = value as? [AXUIElement] else { return [] }
+        return list
+    }
+
+    private nonisolated static func axString(_ el: AXUIElement, _ attr: String) -> String? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, attr as CFString, &value) == .success else { return nil }
+        return value as? String
+    }
+
+    /// Which document each window shows, matched by title.
+    private nonisolated static func documents(for keys: [(CGWindowID, pid_t, String)]) -> [CGWindowID: String] {
+        var out: [CGWindowID: String] = [:]
+        for (pid, list) in Dictionary(grouping: keys, by: { $0.1 }) {
+            for ax in axWindows(pid) {
+                guard let doc = axString(ax, kAXDocumentAttribute as String), let title = axString(ax, kAXTitleAttribute as String),
+                      let match = list.first(where: { $0.2 == title }) else { continue }
+                out[match.0] = doc
+            }
+        }
+        return out
+    }
+
+    /// Moves and resizes each app's windows back. Same title wins; the rest pair up in order.
+    private nonisolated static func place(_ targets: [(pid_t, [SessionWindow])]) {
+        for (pid, saved) in targets {
+            var free = axWindows(pid)
+            var pending: [SessionWindow] = []
+            for w in saved {
+                if let i = free.firstIndex(where: { axString($0, kAXTitleAttribute as String) == w.title }) {
+                    move(free.remove(at: i), to: w.frame)
+                } else {
+                    pending.append(w)
+                }
+            }
+            for (ax, w) in zip(free, pending) { move(ax, to: w.frame) }
+        }
+    }
+
+    private nonisolated static func move(_ ax: AXUIElement, to frame: CGRect) {
+        var origin = frame.origin
+        var size = frame.size
+        if let p = AXValueCreate(.cgPoint, &origin) { AXUIElementSetAttributeValue(ax, kAXPositionAttribute as CFString, p) }
+        if let s = AXValueCreate(.cgSize, &size) { AXUIElementSetAttributeValue(ax, kAXSizeAttribute as CFString, s) }
+    }
+}
+
+/// Reading and reopening browser tabs over AppleScript. macOS asks once per browser
+/// ("Hold wants to control Safari"); if that's declined, restore falls back to opening the links.
+enum Browsers {
+    enum Kind { case safari, chromium, arc }
+
+    static func kind(for bundleID: String) -> Kind? {
+        switch bundleID {
+        case "com.apple.Safari", "com.apple.SafariTechnologyPreview": return .safari
+        case "com.google.Chrome", "com.brave.Browser", "com.microsoft.edgemac", "com.vivaldi.Vivaldi",
+             "com.operasoftware.Opera", "org.chromium.Chromium": return .chromium
+        case "company.thebrowser.Browser": return .arc
+        default: return nil
+        }
+    }
+
+    /// Every window's tabs, for each running browser given.
+    static func readTabs(of bundleIDs: [String]) -> [BrowserWindowTabs] {
+        var out: [BrowserWindowTabs] = []
+        for id in bundleIDs {
+            guard let kind = kind(for: id) else { continue }
+            let titleProp = kind == .safari ? "name" : "title"
+            let script = """
+            set TB to ASCII character 9
+            set NL to ASCII character 10
+            set out to ""
+            tell application id "\(id)"
+                repeat with w in windows
+                    try
+                        repeat with t in tabs of w
+                            try
+                                set out to out & (URL of t as text) & TB & (\(titleProp) of t as text) & NL
+                            end try
+                        end repeat
+                    end try
+                    set out to out & "@@" & NL
+                end repeat
+            end tell
+            return out
+            """
+            guard let text = osascript(script) else { continue }
+            for block in text.components(separatedBy: "@@\n") {
+                let tabs: [SessionTab] = block.split(separator: "\n").compactMap { line in
+                    let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+                    guard let u = parts.first, u.hasPrefix("http") || u.hasPrefix("file:") else { return nil }
+                    return SessionTab(url: u, title: parts.count > 1 ? parts[1] : u)
+                }
+                if !tabs.isEmpty { out.append(BrowserWindowTabs(bundleID: id, tabs: tabs)) }
+            }
+        }
+        return out
+    }
+
+    /// Reopens saved browser windows with their tabs, skipping tabs that are already open.
+    static func reopen(_ windows: [BrowserWindowTabs]) {
+        guard !windows.isEmpty else { return }
+        let ids = Array(Set(windows.map(\.bundleID)))
+        let running = Set(ids.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
+        let openNow = Set(readTabs(of: Array(running)).flatMap { $0.tabs.map(\.url) })
+
+        for w in windows {
+            let urls = w.tabs.map(\.url).filter { !openNow.contains($0) }
+            guard !urls.isEmpty else { continue }
+            let q = urls.map(quote)
+            let script: String?
+            switch kind(for: w.bundleID) {
+            case .safari?:
+                script = """
+                tell application id "\(w.bundleID)"
+                    make new document with properties {URL:\(q[0])}
+                    tell window 1
+                        \(q.dropFirst().map { "make new tab at end of tabs with properties {URL:\($0)}" }.joined(separator: "\n            "))
+                    end tell
+                end tell
+                """
+            case .chromium?:
+                script = """
+                tell application id "\(w.bundleID)"
+                    set w to make new window
+                    set URL of active tab of w to \(q[0])
+                    tell w
+                        \(q.dropFirst().map { "make new tab at end of tabs with properties {URL:\($0)}" }.joined(separator: "\n            "))
+                    end tell
+                end tell
+                """
+            default:
+                script = nil
+            }
+            if let script, osascript(script) != nil { continue }
+            // No AppleScript (Arc, or permission declined): hand the links to the browser.
+            let links = urls.compactMap(URL.init(string:))
+            DispatchQueue.main.async {
+                guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: w.bundleID) else { return }
+                NSWorkspace.shared.open(links, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+            }
+        }
+    }
+
+    private static func quote(_ s: String) -> String {
+        "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    /// Runs AppleScript through osascript with a short timeout. Nil on any failure.
+    private static func osascript(_ source: String) -> String? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", source]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = Pipe()
+        do { try p.run() } catch { return nil }
+        let deadline = Date().addingTimeInterval(6)
+        while p.isRunning && Date() < deadline { usleep(20_000) }
+        if p.isRunning { p.terminate(); return nil }
+        guard p.terminationStatus == 0 else { return nil }
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        return String(data: data, encoding: .utf8)
+    }
+}

@@ -24,7 +24,7 @@ struct ToastInfo: Equatable {
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
-enum CellAction { case activate, copy, pin, remove, reveal }
+enum CellAction { case activate, copy, pin, remove, reveal, rename }
 
 /// Owns the notch surface: which state it's in, the animated shape values, the panel's
 /// search/selection state, and the keyboard and mouse handling around it.
@@ -90,6 +90,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
             h += [("↩", "Paste"), ("⌘C", "Copy")]
             if let first = actions(for: selectedResult).first { h.append(("⌘↩", first.title)) } else { h.append(("⌘P", "Pin")) }
         case .file?: h += [("↩", "Open"), ("⌘C", "Copy")]
+        case .session?: h += [("↩", "Restore"), ("⌘C", "Copy links")]
         case nil: break
         }
         if selectedResult != nil { h.append(("space", previewing ? "Close preview" : "Preview")) }
@@ -173,7 +174,8 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         // Keep results fresh while open.
         for pub in [app.clipboard.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.windows.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
+                    app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                    app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
             pub.receive(on: RunLoop.main).sink { [weak self] in
                 guard let self, self.mode == .open else { return }
                 self.rebuild()
@@ -341,6 +343,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case .pin: pinSelection()
         case .remove: removeSelection()
         case .reveal: revealSelection()
+        case .rename: if case .session(let s)? = selected { renameSession(s) }
         }
     }
 
@@ -351,6 +354,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case .file(let f): if let u = app.shelf.url(for: f) { urls = [u] }
         case .clip(let c): urls = c.kind == .image ? [app.clipboard.imageURL(for: c)].compactMap { $0 } : app.clipboard.fileURLs(for: c)
         case .window(let w): dismiss(restoreFocus: false); app.windows.activate(w); return
+        case .session(let s): run(.session(s)); return
         }
         guard !urls.isEmpty else { return }
         dismiss(restoreFocus: false)
@@ -419,6 +423,55 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case .file(let f):
             dismiss(restoreFocus: false)
             if let u = app.shelf.url(for: f) { NSWorkspace.shared.open(u) }
+        case .session(let s):
+            dismiss(restoreFocus: false)
+            app.sessions.restore(s)
+            after(0.35) { [weak self] in
+                self?.showNotice(title: "Restoring \u{201C}\(s.name)\u{201D}", detail: s.summary,
+                                 symbol: "square.stack.3d.up.fill", style: .success)
+            }
+        }
+    }
+
+    // MARK: sessions
+
+    /// ⌘S saves every open window and tab as a session; ⌘⇧S also clears the desktop.
+    func saveSession(clear: Bool) {
+        light("⌘S")
+        Feel.engage()
+        if mode == .open { dismiss(restoreFocus: !clear) }
+        Task { [weak self] in
+            guard let self else { return }
+            var saved: WindowSession?
+            if clear {
+                saved = await self.app.sessions.saveAndClear(from: self.app.windows)
+            } else {
+                saved = await self.app.sessions.saveCurrent(from: self.app.windows)
+            }
+            if let s = saved {
+                self.showNotice(title: clear ? "Saved. Desktop cleared." : "Session saved", detail: "\(s.summary) · ⌥⌘ to bring it back",
+                                symbol: "square.stack.3d.down.right.fill", style: .success)
+            } else {
+                self.showNotice(title: "Nothing to save", detail: "Open a few windows first",
+                                symbol: "macwindow", style: .warning)
+            }
+        }
+    }
+
+    private func renameSession(_ s: WindowSession) {
+        dismiss(restoreFocus: false)
+        after(0.25) { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "Rename session"
+            alert.informativeText = s.summary
+            let field = NSTextField(string: s.name)
+            field.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
+            alert.accessoryView = field
+            alert.addButton(withTitle: "Rename")
+            alert.addButton(withTitle: "Cancel")
+            alert.window.initialFirstResponder = field
+            if alert.runModal() == .alertFirstButtonReturn { self?.app.sessions.rename(s.id, to: field.stringValue) }
         }
     }
 
@@ -449,6 +502,12 @@ enum CellAction { case activate, copy, pin, remove, reveal }
             pb.clearContents()
             pb.writeObjects([u as NSURL])
             app.monitor.ignore(changeCount: pb.changeCount)
+        case .session(let s):
+            // Every tab's link, one per line: handy for sharing a research session.
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(s.browserWindows.flatMap(\.tabs).map(\.url).joined(separator: "\n"), forType: .string)
+            app.monitor.ignore(changeCount: pb.changeCount)
         }
         // Let the "Copied" tag land before folding away.
         after(0.42) { [weak self] in
@@ -463,6 +522,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         switch r {
         case .clip(let c): app.clipboard.remove(c.id)
         case .file(let f): app.shelf.remove(f.id)
+        case .session(let s): app.sessions.remove(s.id)
         case .window: return
         }
         Feel.tick()
@@ -493,7 +553,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
 
     func rebuild() {
         sections = SearchEngine.sections(query: query, tab: tab, windows: app.windows.windows,
-                                         clips: app.clipboard.items, files: app.shelf.files)
+                                         clips: app.clipboard.items, files: app.shelf.files, sessions: app.sessions.sessions)
         flat = sections.flatMap(\.results)
         if selection >= flat.count { selection = max(0, flat.count - 1) }
     }
@@ -539,6 +599,10 @@ enum CellAction { case activate, copy, pin, remove, reveal }
             app.grab.start()
             return true
         }
+        if f == [.command, .shift], e.charactersIgnoringModifiers?.lowercased() == "s" {
+            saveSession(clear: true)
+            return true
+        }
         guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
         switch ch {
         case "1": withAnimation(Theme.Motion.select) { tab = .all }
@@ -551,6 +615,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
             copySelection()
         case "p": light("⌘P"); pinSelection()
         case "k": light("⌘K"); app.collect.toggle()
+        case "s": saveSession(clear: false)
         case ",": dismiss(); app.openSettings()
         default: return false
         }

@@ -9,12 +9,14 @@ enum HoldResult: Identifiable, Hashable {
     case window(WindowInfo)
     case clip(ClipItem)
     case file(ShelfFile)
+    case session(WindowSession)
 
     var id: String {
         switch self {
         case .window(let w): return "w\(w.id)"
         case .clip(let c): return "c\(c.id.uuidString)"
         case .file(let f): return "f\(f.id.uuidString)"
+        case .session(let s): return "s\(s.id.uuidString)"
         }
     }
 }
@@ -29,7 +31,8 @@ struct ResultSection: Identifiable {
 }
 
 enum SearchEngine {
-    static func sections(query: String, tab: PanelTab, windows: [WindowInfo], clips: [ClipItem], files: [ShelfFile]) -> [ResultSection] {
+    static func sections(query: String, tab: PanelTab, windows: [WindowInfo], clips: [ClipItem], files: [ShelfFile],
+                         sessions: [WindowSession] = []) -> [ResultSection] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let all = tab == .all
 
@@ -52,6 +55,11 @@ enum SearchEngine {
         if all || tab == .windows {
             let w = rank(windows, limit: all ? (q.isEmpty ? 4 : 8) : 80) { [$0.title, $0.appName] }
             if !w.isEmpty { out.append(ResultSection(id: "windows", title: "Windows", style: .cards, results: w.map(HoldResult.window))) }
+            let s = rank(sessions, limit: all ? (q.isEmpty ? 3 : 5) : 100) { s in
+                [s.name, s.windows.map(\.appName).joined(separator: " "),
+                 s.browserWindows.flatMap(\.tabs).prefix(60).map(\.title).joined(separator: " ")]
+            }
+            if !s.isEmpty { out.append(ResultSection(id: "sessions", title: "Sessions", style: .rows, results: s.map(HoldResult.session))) }
         }
         if all || tab == .clipboard {
             let c = rank(clips, limit: all ? (q.isEmpty ? 6 : 10) : 300) { item in

@@ -255,6 +255,7 @@ struct PreviewPane: View {
         case .window(let w): Image(nsImage: windows.appIcon(for: w)).resizable()
         case .clip(let c): if let i = AppIcons.icon(bundleID: c.sourceBundleID) { Image(nsImage: i).resizable() } else { Image(systemName: "doc.on.clipboard").foregroundStyle(Theme.accentTop) }
         case .file(let f): Image(nsImage: shelf.icon(for: f)).resizable()
+        case .session: Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Theme.accentTop)
         }
     }
 
@@ -263,6 +264,7 @@ struct PreviewPane: View {
         case .window(let w): return w.title
         case .clip(let c): return c.kind == .text ? "Text" : c.title
         case .file(let f): return f.name
+        case .session(let s): return s.name
         }
     }
 
@@ -271,6 +273,7 @@ struct PreviewPane: View {
         case .window(let w): return w.appName
         case .clip(let c): return [c.sourceAppName, ClipRow.relative.localizedString(for: c.createdAt, relativeTo: Date())].compactMap { $0 }.joined(separator: " · ")
         case .file(let f): return ByteCountFormatter.string(fromByteCount: f.byteSize, countStyle: .file)
+        case .session(let s): return s.summary
         }
     }
 
@@ -325,6 +328,95 @@ struct PreviewPane: View {
                 Text(shelf.url(for: f)?.deletingLastPathComponent().path ?? "")
                     .font(.system(size: 11.5)).foregroundStyle(Theme.label3).lineLimit(1).truncationMode(.middle)
             }
+        case .session(let s):
+            SessionPreview(session: s)
+        }
+    }
+}
+
+/// A saved window session in the results: overlapping app icons, name, what's in it.
+struct SessionRow: View, Equatable {
+    let session: WindowSession
+    let selected: Bool
+    var query = ""
+
+    static func == (a: SessionRow, b: SessionRow) -> Bool {
+        a.session == b.session && a.selected == b.selected && a.query == b.query
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack(alignment: .leading) {
+                ForEach(Array(session.bundleIDs.prefix(4).enumerated()), id: \.offset) { i, b in
+                    if let icon = AppIcons.icon(bundleID: b) {
+                        Image(nsImage: icon).resizable().frame(width: 28, height: 28)
+                            .shadow(color: .black.opacity(0.5), radius: 3, x: 1)
+                            .offset(x: CGFloat(i) * (selected ? 13 : 10))
+                            .zIndex(Double(10 - i))
+                    }
+                }
+            }
+            .frame(width: 66, height: 38, alignment: .leading)
+            .animation(Theme.Motion.select, value: selected)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Highlight.text(session.name, query: query)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.label1)
+                    .lineLimit(1)
+                Text("\(session.summary) · \(ClipRow.relative.localizedString(for: session.createdAt, relativeTo: Date()))")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.label3)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if selected {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 10, weight: .bold))
+                    Text("Restore").font(.system(size: 11.5, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(Capsule().fill(Theme.accentGradient))
+                .transition(.opacity.combined(with: .offset(x: 8)))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
+        .animation(Theme.Motion.select, value: selected)
+    }
+}
+
+/// Space-bar preview of a session: every app with its windows, and the tabs per browser.
+struct SessionPreview: View {
+    let session: WindowSession
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(session.bundleIDs, id: \.self) { b in
+                    let wins = session.windows.filter { $0.bundleID == b }
+                    let tabs = session.browserWindows.filter { $0.bundleID == b }.flatMap(\.tabs)
+                    HStack(alignment: .top, spacing: 12) {
+                        if let icon = AppIcons.icon(bundleID: b) {
+                            Image(nsImage: icon).resizable().frame(width: 30, height: 30)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(wins.first?.appName ?? b).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.label1)
+                            ForEach(Array((tabs.isEmpty ? wins.map(\.title) : tabs.map(\.title)).prefix(6).enumerated()), id: \.offset) { _, t in
+                                Text(t.isEmpty ? "Untitled" : t).font(.system(size: 12)).foregroundStyle(Theme.label2).lineLimit(1)
+                            }
+                            let total = tabs.isEmpty ? wins.count : tabs.count
+                            if total > 6 {
+                                Text("+ \(total - 6) more").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.label3)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
