@@ -176,6 +176,28 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Permissions stuck?")
+                        Text("If a switch is on in System Settings but Hold still asks, an older copy of Hold is holding it. This clears those entries and asks again. Screen Recording needs Hold to reopen afterwards.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Reset and Ask Again") { Permissions.resetAndAskAgain() }
+                }
+                if Permissions.isTranslocated {
+                    HStack {
+                        Text("Hold is running from Downloads, so macOS won't keep its permissions.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        Button("Move to Applications") { Permissions.moveToApplicationsAndRelaunch() }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
     }

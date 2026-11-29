@@ -249,9 +249,13 @@ enum CellAction { case activate, copy, pin, remove, reveal }
     /// Grab finished: what it read, and how much.
     func showGrabbed(_ item: ClipItem, lines: Int) {
         let link = item.kind == .link
+        // Grabbed an address off a poster? Directions is right there, same as a normal copy.
+        let acts = Array(SmartActions.actions(for: item, app: app).prefix(2))
         showToast(ToastInfo(title: link ? "Link grabbed" : "Text grabbed", detail: item.title,
                             symbol: link ? "qrcode.viewfinder" : "text.viewfinder",
-                            badge: link ? nil : (lines == 1 ? "1 line" : "\(lines) lines")), duration: 1.8)
+                            badge: link || !acts.isEmpty ? nil : (lines == 1 ? "1 line" : "\(lines) lines"),
+                            actions: acts),
+                  duration: acts.isEmpty ? 1.8 : 3.6)
     }
 
     /// A short message from the notch (a missing permission, nothing found…).

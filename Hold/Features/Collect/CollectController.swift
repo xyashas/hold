@@ -43,7 +43,13 @@ import AppKit
         tap.onPaste = { [weak self] in
             MainActor.assumeIsolated { self?.pasteNext() }
         }
-        // A normal ⌘V between two copies means "copy, paste, copy, paste": not a burst.
+        installPasteWatcher()
+    }
+
+    /// A normal ⌘V between two copies means "copy, paste, copy, paste": not a burst.
+    /// Global key monitors need Accessibility, so this is re-run when it's granted.
+    func installPasteWatcher() {
+        if let w = pasteWatcher { NSEvent.removeMonitor(w) }
         pasteWatcher = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] e in
             guard e.keyCode == KeySender.vKey,
                   e.modifierFlags.intersection([.command, .option, .control, .shift]) == .command else { return }

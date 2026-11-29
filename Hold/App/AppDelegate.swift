@@ -9,6 +9,7 @@ import SwiftUI
     private var gesture: HoldGesture!
     /// ⌥⌘G (or the chosen trigger keys + G) from anywhere: Grab.
     private var grabKey: GlobalHotKey?
+    private var axTimer: Timer?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
     private var bag = Set<AnyCancellable>()
@@ -51,6 +52,43 @@ import SwiftUI
 
         if !app.settings.onboardingDone {
             showOnboarding()
+        }
+
+        if Permissions.isTranslocated {
+            after(0.6) { [weak self] in self?.offerMoveToApplications() }
+        }
+        watchAccessibility()
+    }
+
+    // MARK: permissions
+
+    /// Launched from Downloads: macOS runs a temporary copy and permissions won't stick.
+    private func offerMoveToApplications() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Move Hold to Applications?"
+        alert.informativeText = "Hold is running from your Downloads folder, so macOS won't remember the permissions you give it. Moving it to Applications fixes that. Hold will reopen by itself."
+        alert.addButton(withTitle: "Move and Reopen")
+        alert.addButton(withTitle: "Not Now")
+        if alert.runModal() == .alertFirstButtonReturn { Permissions.moveToApplicationsAndRelaunch() }
+    }
+
+    /// When Accessibility is switched on while Hold is running, start using it right away:
+    /// key monitors created before the permission existed are re-created, no restart needed.
+    private func watchAccessibility() {
+        guard !Permissions.hasAccessibility else { return }
+        axTimer?.invalidate()
+        axTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, Permissions.hasAccessibility else { return }
+                t.invalidate()
+                self.axTimer = nil
+                self.gesture.stop()
+                self.gesture.start()
+                self.app.collect.installPasteWatcher()
+                self.app.notch.showNotice(title: "Accessibility is on", detail: "Hold ⌥⌘ anywhere to open Hold",
+                                          symbol: "checkmark.shield.fill", style: .success)
+            }
         }
     }
 

@@ -121,6 +121,27 @@ struct OnboardingView: View {
             }
             .modifier(StaggerIn(index: 2, on: appeared))
 
+            if Permissions.isTranslocated {
+                Button { Permissions.moveToApplicationsAndRelaunch() } label: {
+                    Label("Hold is running from Downloads, so macOS won't keep its permissions. Move to Applications",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.warning)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            } else if !hasAccessibility || !hasScreenRecording {
+                Button { Permissions.resetAndAskAgain() } label: {
+                    Text("Switched it on but it still says Allow? **Reset and ask again**")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.label2)
+                }
+                .buttonStyle(.plain)
+                .help("Clears old entries for Hold left by earlier builds, then asks for permission again.")
+                .padding(.top, 2)
+            }
+
             Text("Hold works on your Mac only. Nothing you copy ever leaves it.")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(Theme.label3)
