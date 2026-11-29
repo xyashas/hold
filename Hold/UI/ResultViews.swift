@@ -1,12 +1,16 @@
 import AppKit
 import SwiftUI
 
-struct WindowCard: View {
+struct WindowCard: View, Equatable {
     let window: WindowInfo
     let thumbnail: NSImage?
     let icon: NSImage
     let selected: Bool
     var query = ""
+
+    static func == (a: WindowCard, b: WindowCard) -> Bool {
+        a.window == b.window && a.thumbnail === b.thumbnail && a.icon === b.icon && a.selected == b.selected && a.query == b.query
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -18,8 +22,8 @@ struct WindowCard: View {
                         .aspectRatio(contentMode: .fill)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // A slow push-in on the selected window, like a camera leaning closer.
-                        .scaleEffect(selected ? 1.07 : 1)
-                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.7), value: selected)
+                        .scaleEffect(selected ? 1.06 : 1)
+                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.45), value: selected)
                         .transition(.opacity)
                 } else {
                     Shimmer()
@@ -35,8 +39,8 @@ struct WindowCard: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(selected ? Theme.selection : Color.white.opacity(0.08), lineWidth: selected ? 3 : 1)
             )
-            .shadow(color: Theme.selection.opacity(selected ? 0.5 : 0), radius: 16)
-            .shadow(color: .black.opacity(selected ? 0.45 : 0.25), radius: selected ? 14 : 8, y: selected ? 8 : 4)
+            // One shadow, and only on the selected card: cheap to draw while the pointer sweeps.
+            .shadow(color: selected ? Theme.selection.opacity(0.45) : .clear, radius: 14, y: 6)
 
             HStack(spacing: 7) {
                 Image(nsImage: icon).resizable().frame(width: 16, height: 16)
@@ -55,11 +59,18 @@ struct WindowCard: View {
     }
 }
 
-struct ClipRow: View {
+struct ClipRow: View, Equatable {
     let item: ClipItem
     let image: NSImage?
     let selected: Bool
     var query = ""
+    /// Smart actions, passed only for the selected row.
+    var actions: [SmartAction] = []
+    var onAction: (SmartAction) -> Void = { _ in }
+
+    static func == (a: ClipRow, b: ClipRow) -> Bool {
+        a.item == b.item && a.image === b.image && a.selected == b.selected && a.query == b.query && a.actions == b.actions
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -81,6 +92,15 @@ struct ClipRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if !actions.isEmpty {
+                HStack(spacing: 5) {
+                    ForEach(actions.prefix(2)) { a in
+                        Button { onAction(a) } label: { ActionChip(action: a, prominent: a.id == actions.first?.id, compact: true) }
+                            .buttonStyle(PressableStyle())
+                    }
+                }
+                .transition(.opacity.combined(with: .offset(x: 8)))
+            }
             if item.pinned {
                 Image(systemName: "pin.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accentTop)
                     .rotationEffect(.degrees(30))
@@ -116,7 +136,10 @@ struct ClipRow: View {
     }
 
     @ViewBuilder private var leading: some View {
-        if let image {
+        if let swatch = SmartActions.swatch(for: item) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(nsColor: swatch))
+                .padding(6)
+        } else if let image {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
             Image(systemName: symbol)
@@ -154,12 +177,16 @@ struct ClipRow: View {
     }()
 }
 
-struct FileTile: View {
+struct FileTile: View, Equatable {
     let file: ShelfFile
     let icon: NSImage
     let missing: Bool
     let selected: Bool
     var query = ""
+
+    static func == (a: FileTile, b: FileTile) -> Bool {
+        a.file == b.file && a.icon === b.icon && a.missing == b.missing && a.selected == b.selected && a.query == b.query
+    }
 
     var body: some View {
         VStack(spacing: 7) {

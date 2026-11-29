@@ -19,6 +19,8 @@ struct ToastInfo: Equatable {
     var badge: String?
     /// How long it stays up; drives the thin countdown line under it.
     var duration: Double = 1.3
+    /// Smart actions offered right in the toast (e.g. Directions for an address).
+    var actions: [SmartAction] = []
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
@@ -84,7 +86,9 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         var h: [(String, String)] = [("↑↓", "Navigate")]
         switch selectedResult {
         case .window?: h.append(("↩", "Switch"))
-        case .clip?: h += [("↩", "Paste"), ("⌘C", "Copy"), ("⌘P", "Pin")]
+        case .clip?:
+            h += [("↩", "Paste"), ("⌘C", "Copy")]
+            if let first = actions(for: selectedResult).first { h.append(("⌘↩", first.title)) } else { h.append(("⌘P", "Pin")) }
         case .file?: h += [("↩", "Open"), ("⌘C", "Copy")]
         case nil: break
         }
@@ -236,8 +240,10 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case .image: detail = "Image"
         default: detail = item.title
         }
+        let acts = Array(SmartActions.actions(for: item, app: app).prefix(2))
         showToast(ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill",
-                            image: item.kind == .image ? app.clipboard.image(for: item) : nil))
+                            image: item.kind == .image ? app.clipboard.image(for: item) : nil, actions: acts),
+                  duration: acts.isEmpty ? 1.3 : 3.4)
     }
 
     /// Grab finished: what it read, and how much.
@@ -270,10 +276,48 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         if let i = flat.firstIndex(where: { $0.id == id }) { selection = i }
     }
 
-    /// Pointer moved onto a result. Ignored right after keyboard navigation.
+    /// Pointer moved onto a result. Ignored right after keyboard navigation. A fast sweep
+    /// across many rows is coalesced to one update per frame, so it never falls behind.
     func hoverSelect(_ id: String) {
-        guard Date().timeIntervalSince(lastKeyMove) > 0.35, selectedID != id else { return }
-        withAnimation(Theme.Motion.select) { select(id) }
+        guard Date().timeIntervalSince(lastKeyMove) > 0.3 else { return }
+        pendingHover = id
+        guard hoverFlush == nil else { return }
+        hoverFlush = after(0.016) { [weak self] in
+            guard let self else { return }
+            self.hoverFlush = nil
+            guard let id = self.pendingHover, id != self.selectedID else { return }
+            withAnimation(Theme.Motion.select) { self.select(id) }
+        }
+    }
+    private var pendingHover: String?
+    private var hoverFlush: Task<Void, Never>?
+
+    // MARK: smart actions
+
+    /// Actions for a result (clipboard text and links only).
+    func actions(for r: HoldResult?) -> [SmartAction] {
+        if case .clip(let item)? = r { return SmartActions.actions(for: item, app: app) }
+        return []
+    }
+
+    /// Runs an action from the panel or a toast: fold the notch away, then do it.
+    func run(_ action: SmartAction) {
+        Feel.tick()
+        toastTask?.cancel()
+        if mode == .open { dismiss(restoreFocus: true) } else if mode == .peek(.toast) { go(.collapsed) }
+        after(0.12) { action.run() }
+    }
+
+    /// The pointer is over an interactive toast: keep it up until it leaves.
+    func toastHovering(_ inside: Bool) {
+        guard mode == .peek(.toast) else { return }
+        toastTask?.cancel()
+        if !inside {
+            toastTask = after(1.4) { [weak self] in
+                guard let self, self.mode == .peek(.toast) else { return }
+                self.go(.collapsed)
+            }
+        }
     }
 
     func activate(_ id: String) {
@@ -354,7 +398,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         guard let r = selected, firingID == nil else { return }
         firingID = r.id
         Feel.tick()
-        after(0.11) { [weak self] in
+        after(0.08) { [weak self] in
             guard let self else { return }
             self.firingID = nil
             self.run(r)
@@ -478,6 +522,9 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case 124 where holdActive || query.isEmpty: light("↑↓"); move(1); return true   // →
         case 123 where holdActive || query.isEmpty: light("↑↓"); move(-1); return true  // ←
         case 48: light("↑↓"); move(f.contains(.shift) ? -1 : 1); return true // tab
+        case 36 where f == .command, 76 where f == .command:     // ⌘↩: the first smart action
+            if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
+            return true
         case 36, 76: light("↩"); activateSelection(); return true // return
         case 51 where f == .command: removeSelection(); return true // ⌘⌫
         default: break
@@ -571,7 +618,9 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         let sw = geometry.screenFrame.width, sh = geometry.screenFrame.height
         switch m {
         case .collapsed: return n
-        case .peek(.toast): return CGSize(width: max(n.width + 150, 340), height: n.height + 48)
+        case .peek(.toast):
+            let wide = !(toast?.actions.isEmpty ?? true)
+            return CGSize(width: max(n.width + (wide ? 330 : 150), wide ? 520 : 340), height: n.height + 48)
         case .peek(.tray): return CGSize(width: max(n.width + 380, 600), height: n.height + 92)
         case .peek(.shelfDrop): return CGSize(width: max(n.width + 320, 520), height: n.height + 104)
         case .open:
@@ -608,7 +657,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         if new == .collapsed {
             panel.ignoresMouseEvents = true
         } else {
-            panel.ignoresMouseEvents = new == .peek(.shelfDrop) || new == .peek(.toast)
+            panel.ignoresMouseEvents = new == .peek(.shelfDrop) || (new == .peek(.toast) && (toast?.actions.isEmpty ?? true))
             panel.orderFrontRegardless()
         }
         if new == .open {
@@ -620,8 +669,10 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         let hadContent = contentVisible
         if hadContent { withAnimation(Theme.Motion.contentOut) { contentVisible = false } }
 
-        schedule(hadContent ? 0.12 : 0) { [self] in
+        schedule(hadContent ? 0.08 : 0) { [self] in
             shown = new
+            // Focus the search field right away so the first keystroke is never lost.
+            if new == .open { focusToken += 1 }
             let anim = closing ? Theme.Motion.close : Theme.Motion.open
             withAnimation(anim) {
                 bodyWidth = size.width
@@ -629,16 +680,15 @@ enum CellAction { case activate, copy, pin, remove, reveal }
                 ear = closing ? 0 : Theme.Notch.earOpen
                 openness = closing ? 0 : 1
             }
-            schedule(closing ? 0 : 0.06) { [self] in
+            schedule(closing ? 0 : 0.04) { [self] in
                 withAnimation(anim) { bodyHeight = size.height }
             }
             if !closing {
-                schedule(new == .open ? 0.3 : 0.2) { [self] in
+                schedule(new == .open ? 0.17 : 0.12) { [self] in
                     withAnimation(Theme.Motion.contentIn) { contentVisible = true }
-                    if new == .open { focusToken += 1 }
                 }
             }
-            schedule(0.8) { [self] in settle() }
+            schedule(0.6) { [self] in settle() }
         }
     }
 

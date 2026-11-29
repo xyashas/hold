@@ -109,11 +109,14 @@ struct PanelView: View {
         Group {
             switch r {
             case .window(let w):
+                // Equatable: only the cards whose inputs changed are re-rendered while you move.
                 WindowCard(window: w, thumbnail: windows.thumbnails[w.id], icon: windows.appIcon(for: w), selected: selected,
                            query: c.query)
+                    .equatable()
             case .clip(let item):
                 ClipRow(item: item, image: item.kind == .image ? clipboard.image(for: item) : nil, selected: selected,
-                        query: c.query)
+                        query: c.query, actions: selected ? c.actions(for: r) : [], onAction: { c.run($0) })
+                    .equatable()
                     .background {
                         if selected {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -127,13 +130,14 @@ struct PanelView: View {
                     .onDrag { dragProvider(for: item) }
             case .file(let f):
                 FileTile(file: f, icon: shelf.icon(for: f), missing: shelf.isMissing(f), selected: selected, query: c.query)
+                    .equatable()
                     .onDrag { shelf.url(for: f).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
             }
         }
         // Pressed: a quick dip and glow before the action runs.
         .scaleEffect(c.firingID == r.id ? 0.965 : 1)
         .brightness(c.firingID == r.id ? 0.07 : 0)
-        .animation(.spring(response: 0.16, dampingFraction: 0.55), value: c.firingID == r.id)
+        .animation(.spring(response: 0.14, dampingFraction: 0.6), value: c.firingID == r.id)
         .overlay(alignment: .topTrailing) {
             if c.copiedID == r.id {
                 CopiedTag()

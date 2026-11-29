@@ -208,6 +208,29 @@ struct TrayChip: View {
     }
 }
 
+/// A smart-action button: icon + title in a capsule. The first one is filled.
+struct ActionChip: View {
+    let action: SmartAction
+    var prominent = false
+    var compact = false
+    @State private var hover = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: action.symbol).font(.system(size: compact ? 9.5 : 10.5, weight: .bold))
+            Text(action.title).font(.system(size: compact ? 11 : 11.5, weight: .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(prominent ? Color.white : Theme.label1)
+        .padding(.horizontal, compact ? 8 : 10)
+        .frame(height: compact ? 22 : 26)
+        .background(Capsule().fill(prominent ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(hover ? 0.16 : 0.1))))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(prominent ? 0.25 : 0.1), lineWidth: 0.75))
+        .shadow(color: Theme.accent.opacity(prominent ? (hover ? 0.6 : 0.35) : 0), radius: hover ? 10 : 6)
+        .brightness(hover ? 0.06 : 0)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+    }
+}
+
 /// Buttons that dip slightly while pressed.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -222,6 +245,8 @@ struct PressableStyle: ButtonStyle {
 struct ToastView: View {
     let toast: ToastInfo?
     let notchHeight: CGFloat
+    var onAction: (SmartAction) -> Void = { _ in }
+    var onHover: (Bool) -> Void = { _ in }
     @State private var popped = false
     /// 1 → 0 over the toast's lifetime: a hairline that quietly runs out.
     @State private var life: CGFloat = 1
@@ -252,6 +277,15 @@ struct ToastView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
             }
+            if let acts = toast?.actions, !acts.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(acts) { a in
+                        Button { onAction(a) } label: { ActionChip(action: a, prominent: a.id == acts.first?.id) }
+                            .buttonStyle(PressableStyle())
+                    }
+                }
+                .transition(.scale(scale: 0.8, anchor: .trailing).combined(with: .opacity))
+            }
             if let badge = toast?.badge {
                 Text(badge)
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))
@@ -259,11 +293,13 @@ struct ToastView: View {
                     .padding(.horizontal, 7).frame(height: 18)
                     .background(Capsule().fill(Color.white.opacity(0.08)))
             }
-            Image(systemName: warn ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(warn ? Theme.warning : Theme.success)
-                .scaleEffect(popped ? 1 : 0.6)
-                .opacity(popped ? 1 : 0)
+            if toast?.actions.isEmpty ?? true {
+                Image(systemName: warn ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(warn ? Theme.warning : Theme.success)
+                    .scaleEffect(popped ? 1 : 0.6)
+                    .opacity(popped ? 1 : 0)
+            }
         }
         .padding(.top, notchHeight + 7)
         .padding(.horizontal, 18)
@@ -278,6 +314,8 @@ struct ToastView: View {
                 .padding(.horizontal, 26)
                 .padding(.bottom, 5)
         }
+        .contentShape(Rectangle())
+        .onHover { onHover($0) }
         .onAppear { start() }
         .onChange(of: toast?.id) { _, _ in start() }
     }

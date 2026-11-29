@@ -71,7 +71,9 @@ struct NotchRootView: View {
         switch c.shown {
         case .open: PanelView(c: c)
         case .peek(.tray): TrayStripView(notchHeight: c.geometry.notchSize.height)
-        case .peek(.toast): ToastView(toast: c.toast, notchHeight: c.geometry.notchSize.height)
+        case .peek(.toast):
+            ToastView(toast: c.toast, notchHeight: c.geometry.notchSize.height,
+                      onAction: { c.run($0) }, onHover: { c.toastHovering($0) })
         case .peek(.shelfDrop): ShelfDropView(message: c.dropMessage, notchHeight: c.geometry.notchSize.height)
         case .collapsed: Color.clear
         }

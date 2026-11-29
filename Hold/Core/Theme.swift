@@ -43,18 +43,18 @@ enum Theme {
     // Motion
     enum Motion {
         static var reduce: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-        /// Open from the notch: spring(response 0.45, damping 0.72).
-        static var open: Animation { reduce ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.72) }
-        /// Close back into the notch.
-        static var close: Animation { reduce ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.45) }
-        static let contentIn = Animation.easeOut(duration: 0.32)
-        static let contentOut = Animation.easeOut(duration: 0.14)
+        /// Open from the notch: a fast, lightly damped spring (Dynamic Island-like).
+        static var open: Animation { reduce ? .easeInOut(duration: 0.18) : .spring(response: 0.36, dampingFraction: 0.78) }
+        /// Close back into the notch: quick and decisive.
+        static var close: Animation { reduce ? .easeInOut(duration: 0.18) : .timingCurve(0.4, 0, 0.2, 1, duration: 0.3) }
+        static let contentIn = Animation.easeOut(duration: 0.22)
+        static let contentOut = Animation.easeOut(duration: 0.1)
         /// Ease-out quint, used for rows and cards.
-        static let quint = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.5)
+        static let quint = Animation.timingCurve(0.22, 1, 0.36, 1, duration: 0.38)
         /// Back-ease pop for badges.
-        static let pop = Animation.spring(response: 0.32, dampingFraction: 0.55)
-        /// Selection and hover moves: quick, no wobble.
-        static var select: Animation { reduce ? .easeOut(duration: 0.12) : .spring(response: 0.26, dampingFraction: 0.86) }
+        static let pop = Animation.spring(response: 0.28, dampingFraction: 0.6)
+        /// Selection and hover moves: tight and immediate, no wobble, so it keeps up with the pointer.
+        static var select: Animation { reduce ? .easeOut(duration: 0.08) : .spring(response: 0.17, dampingFraction: 0.92) }
         /// The notch "breathing in" while the hold gesture is pending.
         static var prime: Animation { reduce ? .easeOut(duration: 0.15) : .spring(response: 0.22, dampingFraction: 0.6) }
     }
@@ -95,8 +95,8 @@ struct StaggerIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(on ? 1 : 0)
-            .offset(y: on ? 0 : 18)
-            .animation(Theme.Motion.quint.delay(Double(min(index, 10)) * 0.045), value: on)
+            .offset(y: on ? 0 : 10)
+            .animation(Theme.Motion.quint.delay(Double(min(index, 8)) * 0.025), value: on)
     }
 }
 
