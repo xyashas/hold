@@ -27,6 +27,7 @@ import AppKit
         menu.removeAllItems()
         let trigger = app.settings.trigger.label
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
+        add(menu, "Grab Text from Screen   (hold \(trigger), tap G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
         menu.addItem(.separator())
         add(menu, "Clear Clipboard History…", #selector(clearHistory))
@@ -48,6 +49,11 @@ import AppKit
     }
 
     @objc private func toggleCollect() { app.collect.toggle() }
+
+    @objc private func grabText() {
+        // Wait for the menu to close so the overlay can take the mouse.
+        after(0.2) { [weak self] in self?.app.grab.start() }
+    }
 
     @objc private func clearHistory() {
         NSApp.activate(ignoringOtherApps: true)

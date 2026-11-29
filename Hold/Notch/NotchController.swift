@@ -5,6 +5,8 @@ import SwiftUI
 enum PeekKind: Equatable { case toast, tray, shelfDrop }
 enum NotchMode: Equatable { case collapsed, peek(PeekKind), open }
 
+enum ToastStyle: Equatable { case success, warning }
+
 struct ToastInfo: Equatable {
     var id = UUID()
     var title: String
@@ -12,6 +14,9 @@ struct ToastInfo: Equatable {
     var bundleID: String?
     var symbol: String
     var image: NSImage?
+    var style: ToastStyle = .success
+    /// Small trailing label, e.g. "4 lines".
+    var badge: String?
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
@@ -58,8 +63,13 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case nil: break
         }
         if selectedResult != nil { h.append(("space", previewing ? "Close preview" : "Preview")) }
+        h.append(("⌘G", "Grab text"))
         return h
     }
+
+    /// When the keyboard last moved the selection. Hover waits a beat after that, so rows
+    /// scrolling under a resting pointer don't steal the selection back.
+    private var lastKeyMove = Date.distantPast
 
     unowned let app: AppState
     private let panel: NotchPanel
@@ -192,17 +202,34 @@ enum CellAction { case activate, copy, pin, remove, reveal }
     }
 
     func showCopied(_ item: ClipItem) {
-        guard mode == .collapsed || mode == .peek(.toast) else { return }
         let detail: String
         switch item.kind {
         case .image: detail = "Image"
         default: detail = item.title
         }
-        toast = ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill",
-                          image: item.kind == .image ? app.clipboard.image(for: item) : nil)
+        showToast(ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill",
+                            image: item.kind == .image ? app.clipboard.image(for: item) : nil))
+    }
+
+    /// Grab finished: what it read, and how much.
+    func showGrabbed(_ item: ClipItem, lines: Int) {
+        let link = item.kind == .link
+        showToast(ToastInfo(title: link ? "Link grabbed" : "Text grabbed", detail: item.title,
+                            symbol: link ? "qrcode.viewfinder" : "text.viewfinder",
+                            badge: link ? nil : (lines == 1 ? "1 line" : "\(lines) lines")), duration: 1.8)
+    }
+
+    /// A short message from the notch (a missing permission, nothing found…).
+    func showNotice(title: String, detail: String, symbol: String, style: ToastStyle) {
+        showToast(ToastInfo(title: title, detail: detail, symbol: symbol, style: style), duration: 2.4)
+    }
+
+    private func showToast(_ info: ToastInfo, duration: Double = 1.3) {
+        guard mode == .collapsed || mode == .peek(.toast) else { return }
+        toast = info
         go(.peek(.toast))
         toastTask?.cancel()
-        toastTask = after(1.3) { [weak self] in
+        toastTask = after(duration) { [weak self] in
             guard let self, self.mode == .peek(.toast) else { return }
             self.go(.collapsed)
         }
@@ -210,6 +237,12 @@ enum CellAction { case activate, copy, pin, remove, reveal }
 
     func select(_ id: String) {
         if let i = flat.firstIndex(where: { $0.id == id }) { selection = i }
+    }
+
+    /// Pointer moved onto a result. Ignored right after keyboard navigation.
+    func hoverSelect(_ id: String) {
+        guard Date().timeIntervalSince(lastKeyMove) > 0.35, selectedID != id else { return }
+        withAnimation(Theme.Motion.select) { select(id) }
     }
 
     func activate(_ id: String) {
@@ -303,6 +336,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         app.monitor.ignore(changeCount: cc)
         dismiss(restoreFocus: true)
         sound("Tink")
+        Feel.tick()
         guard Permissions.hasAccessibility else { return }
         after(0.12) { KeySender.commandV() }
     }
@@ -353,7 +387,10 @@ enum CellAction { case activate, copy, pin, remove, reveal }
 
     private func move(_ d: Int) {
         guard !flat.isEmpty else { return }
-        selection = min(max(0, selection + d), flat.count - 1)
+        lastKeyMove = Date()
+        let next = min(max(0, selection + d), flat.count - 1)
+        guard next != selection else { return }
+        withAnimation(Theme.Motion.select) { selection = next }
         if holdActive { movedDuringHold = true }
     }
 
@@ -377,6 +414,11 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case 36, 76: activateSelection(); return true          // return
         case 51 where f == .command: removeSelection(); return true // ⌘⌫
         default: break
+        }
+        // G while holding the trigger keys, or ⌘G: grab text from the screen.
+        if e.charactersIgnoringModifiers?.lowercased() == "g", f == .command || (holdActive && !f.contains(.shift)) {
+            app.grab.start()
+            return true
         }
         guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
         switch ch {

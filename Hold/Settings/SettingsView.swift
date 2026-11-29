@@ -57,6 +57,12 @@ struct SettingsView: View {
             Section {
                 Toggle("Hover over the notch to open", isOn: $settings.hoverToPeek)
                 Toggle("Show a toast when something is copied", isOn: $settings.copyToasts)
+                VStack(alignment: .leading, spacing: 3) {
+                    Toggle("Start Collect when I copy a few things in a row", isOn: $settings.autoCollect)
+                    Text("Copy two different things without pasting in between, and ⌘V pastes them back in the order you copied them.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("Launch at login", isOn: $settings.launchAtLogin)
                 Toggle("Play soft sounds on open and paste", isOn: $settings.soundEffects)
             }

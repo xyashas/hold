@@ -87,14 +87,7 @@ struct ClipRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .frame(minHeight: 56)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Color.clear))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(selected ? Theme.selection.opacity(0.85) : Color.clear, lineWidth: 1.5)
-        )
+        // The selected background is drawn by the panel so it can slide between rows.
         .animation(Theme.Motion.select, value: selected)
     }
 

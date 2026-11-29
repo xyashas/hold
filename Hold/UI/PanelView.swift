@@ -9,6 +9,8 @@ struct PanelView: View {
     @EnvironmentObject var shelf: ShelfStore
     @EnvironmentObject var collect: CollectController
     @EnvironmentObject var settings: AppSettings
+    /// The selection highlight glides between clipboard rows instead of blinking.
+    @Namespace private var selectionNS
 
     var body: some View {
         VStack(spacing: 0) {
@@ -16,7 +18,8 @@ struct PanelView: View {
                 .padding(.top, c.geometry.notchSize.height + 12)
                 .modifier(StaggerIn(index: 0, on: c.contentVisible))
 
-            TabBar(tab: $c.tab, counts: counts, collecting: collect.isActive) { collect.toggle() }
+            TabBar(tab: $c.tab, counts: counts, collecting: collect.isActive, collectCount: collect.tray.count,
+                   onCollect: { collect.toggle() }, onGrab: { c.app.grab.start() })
                 .padding(.top, 12)
                 .modifier(StaggerIn(index: 1, on: c.contentVisible))
 
@@ -104,6 +107,16 @@ struct PanelView: View {
                 WindowCard(window: w, thumbnail: windows.thumbnails[w.id], icon: windows.appIcon(for: w), selected: selected)
             case .clip(let item):
                 ClipRow(item: item, image: item.kind == .image ? clipboard.image(for: item) : nil, selected: selected)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Theme.selectionGradient)
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(Theme.selection.opacity(0.85), lineWidth: 1.5))
+                                .shadow(color: Theme.selection.opacity(0.25), radius: 10)
+                                .matchedGeometryEffect(id: "clipSelection", in: selectionNS)
+                        }
+                    }
                     .onDrag { dragProvider(for: item) }
             case .file(let f):
                 FileTile(file: f, icon: shelf.icon(for: f), missing: shelf.isMissing(f), selected: selected)
@@ -112,7 +125,7 @@ struct PanelView: View {
         }
         .id(r.id)
         .contentShape(Rectangle())
-        .onHover { inside in if inside { withAnimation(Theme.Motion.select) { c.select(r.id) } } }
+        .onHover { inside in if inside { c.hoverSelect(r.id) } }
         .onTapGesture { c.activate(r.id) }
         .contextMenu { menu(for: r) }
     }
@@ -198,7 +211,9 @@ struct TabBar: View {
     @Binding var tab: PanelTab
     let counts: [PanelTab: Int]
     let collecting: Bool
+    var collectCount = 0
     let onCollect: () -> Void
+    var onGrab: () -> Void = {}
     @Namespace private var ns
 
     private func symbol(_ t: PanelTab) -> String {
@@ -238,21 +253,42 @@ struct TabBar: View {
                 .help("⌘\(i + 1)")
             }
             Spacer()
+            Button(action: onGrab) {
+                HStack(spacing: 7) {
+                    Image(systemName: "text.viewfinder").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.accentTop)
+                    Text("Grab")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Theme.label1)
+                    Keycap(label: "⌘G", size: 18)
+                }
+                .padding(.leading, 11).padding(.trailing, 5)
+                .frame(height: 30)
+                .background(Capsule().fill(Theme.cardGradient))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+            }
+            .buttonStyle(PressableStyle())
+            .help("Drag a box over any text on screen to copy it")
+
             Button(action: onCollect) {
                 HStack(spacing: 7) {
                     Circle().fill(collecting ? Color.white : Theme.accent).frame(width: 7, height: 7)
                         .shadow(color: Theme.accent, radius: collecting ? 0 : 4)
-                    Text(collecting ? "Collecting" : "Collect")
+                    Text(collecting ? (collectCount > 0 ? "Collecting · \(collectCount)" : "Collecting") : "Collect")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(collecting ? Color.white : Theme.label1)
+                        .contentTransition(.numericText())
                     Keycap(label: "⌘K", size: 18)
                 }
                 .padding(.leading, 11).padding(.trailing, 5)
                 .frame(height: 30)
                 .background(Capsule().fill(collecting ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Theme.cardGradient)))
                 .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+                .shadow(color: Theme.accent.opacity(collecting ? 0.45 : 0), radius: 10)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
+            .help("Copy several things, then paste them in order with ⌘V. Starts by itself when you copy a few things in a row.")
+            .animation(Theme.Motion.select, value: collecting)
         }
     }
 }
@@ -321,9 +357,9 @@ struct EmptyState: View {
     private var emptyDetail: String {
         switch tab {
         case .files: return "Then drag them out into any app."
-        case .clipboard: return "Text, links, images and files show up here."
+        case .clipboard: return "Copy a few things in a row and Hold lines them up for ⌘V."
         case .windows: return "Open an app and it shows up here."
-        case .all: return "Copy something, or drop a file on the notch."
+        case .all: return "Copy something, drop a file on the notch, or press ⌘G to grab text."
         }
     }
 }

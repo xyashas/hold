@@ -52,6 +52,8 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
     /// Soft system sounds on open and paste. Off by default.
     @Published var soundEffects: Bool { didSet { d.set(soundEffects, forKey: "soundEffects") } }
+    /// Copying two different things in a row (no paste between) starts Collect by itself. On by default.
+    @Published var autoCollect: Bool { didSet { d.set(autoCollect, forKey: "autoCollect") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -70,6 +72,7 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         excludedBundleIDs = d.stringArray(forKey: "excludedBundleIDs") ?? AppSettings.defaultExcludedApps
         onboardingDone = d.bool(forKey: "onboardingDone")
         soundEffects = d.bool(forKey: "soundEffects")
+        autoCollect = d.object(forKey: "autoCollect") as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 }
