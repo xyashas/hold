@@ -83,7 +83,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
 
     /// Footer hints for whatever is selected right now.
     var footerHints: [(String, String)] {
-        var h: [(String, String)] = [("↑↓", "Navigate")]
+        var h: [(String, String)] = [("←↑↓→", "Navigate")]
         switch selectedResult {
         case .window?: h += [("↩", "Switch"), ("⌘W", "Close")]
         case .clip?:
@@ -589,11 +589,73 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
 
     private func move(_ d: Int) {
         guard !flat.isEmpty else { return }
+        go(to: min(max(0, selection + d), flat.count - 1))
+    }
+
+    private func go(to next: Int) {
         lastKeyMove = Date()
-        let next = min(max(0, selection + d), flat.count - 1)
-        guard next != selection else { return }
+        guard next != selection, flat.indices.contains(next) else { return }
         withAnimation(Theme.Motion.select) { selection = next }
         if holdActive { movedDuringHold = true }
+    }
+
+    // MARK: spatial arrow keys
+
+    private enum Arrow { case left, right, up, down }
+
+    /// How many columns a grid section lays out at the panel's current width
+    /// (mirrors the adaptive GridItems in PanelView).
+    private func columns(_ style: SectionStyle) -> Int {
+        let width = targetSize(.open).width - 48
+        switch style {
+        case .cards: return max(1, Int((width + 14) / (182 + 14)))
+        case .tiles: return max(1, Int((width + 12) / (118 + 12)))
+        case .rows: return 1
+        }
+    }
+
+    /// Arrow keys follow the layout: ←/→ walk across a row of window cards or file tiles,
+    /// ↑/↓ go down rows and from one section into the next (windows → sessions → clipboard
+    /// → files), landing in the same column where there is one.
+    private func moveSpatial(_ arrow: Arrow) {
+        guard !flat.isEmpty else { return }
+        // Where each section starts in the flat list.
+        var starts: [Int] = []
+        var n = 0
+        for sec in sections { starts.append(n); n += sec.results.count }
+        guard let si = starts.lastIndex(where: { $0 <= selection }) else { return }
+        let sec = sections[si], start = starts[si], count = sec.results.count
+        let cols = columns(sec.style)
+        let local = selection - start
+        let row = local / cols, col = local % cols
+        let lastRow = (count - 1) / cols
+
+        switch arrow {
+        case .left:
+            if sec.style != .rows, col > 0 { go(to: selection - 1) }
+        case .right:
+            if sec.style != .rows, col < cols - 1, local + 1 < count { go(to: selection + 1) }
+        case .down:
+            if row < lastRow {
+                go(to: start + min(local + cols, count - 1))
+            } else if si + 1 < sections.count {
+                let next = sections[si + 1], nCols = columns(next.style)
+                go(to: starts[si + 1] + min(nCols > 1 ? col : 0, next.results.count - 1))
+            }
+        case .up:
+            if row > 0 {
+                go(to: selection - cols)
+            } else if si > 0 {
+                let prev = sections[si - 1], pCols = columns(prev.style)
+                let pCount = prev.results.count
+                if pCols > 1 {
+                    let pLastRow = (pCount - 1) / pCols
+                    go(to: starts[si - 1] + min(pLastRow * pCols + min(col, pCols - 1), pCount - 1))
+                } else {
+                    go(to: starts[si - 1] + pCount - 1)
+                }
+            }
+        }
     }
 
     // MARK: keyboard
@@ -610,11 +672,12 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         case 49 where query.isEmpty && f.isEmpty && selectedResult != nil: // space
             light("space")
             previewing.toggle(); return true
-        case 125: light("↑↓"); move(1); return true            // ↓
-        case 126: light("↑↓"); move(-1); return true           // ↑
-        case 124 where holdActive || query.isEmpty: light("↑↓"); move(1); return true   // →
-        case 123 where holdActive || query.isEmpty: light("↑↓"); move(-1); return true  // ←
-        case 48: light("↑↓"); move(f.contains(.shift) ? -1 : 1); return true // tab
+        case 125: light("←↑↓→"); moveSpatial(.down); return true  // ↓
+        case 126: light("←↑↓→"); moveSpatial(.up); return true    // ↑
+        // ←/→ only while the search box is empty (or keys are held), so they still move the text cursor.
+        case 124 where holdActive || query.isEmpty: light("←↑↓→"); moveSpatial(.right); return true
+        case 123 where holdActive || query.isEmpty: light("←↑↓→"); moveSpatial(.left); return true
+        case 48: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
         case 36 where f == .command, 76 where f == .command:     // ⌘↩: the first smart action
             if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
             return true
