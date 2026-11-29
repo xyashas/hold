@@ -89,11 +89,37 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     /// Saves, then hides every app in the session so the desktop is clear.
     func saveAndClear(from windowService: WindowService) async -> WindowSession? {
         guard let s = await saveCurrent(from: windowService) else { return nil }
-        let ids = Set(s.bundleIDs)
-        for app in NSWorkspace.shared.runningApplications where app.bundleIdentifier.map(ids.contains) == true {
-            app.hide()
-        }
+        Self.clearDesktop()
         return s
+    }
+
+    /// Hides every app's windows, reliably.
+    ///
+    /// Hiding the app you're in makes macOS activate the next one, and activating an app
+    /// un-hides it, so a plain loop of `hide()` leaves a random few windows behind. Instead
+    /// Hold takes focus itself first (it has no windows to show), hides everything, then
+    /// checks a few times and re-hides any app that popped back, through Accessibility if
+    /// `hide()` was refused.
+    static func clearDesktop() {
+        NSApp.activate(ignoringOtherApps: true)
+        after(0.08) { hidePass(0) }
+    }
+
+    private static func hidePass(_ attempt: Int) {
+        let me = getpid()
+        let visible = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0.processIdentifier != me && !$0.isTerminated && !$0.isHidden
+        }
+        guard !visible.isEmpty else { return }
+        for app in visible {
+            // First try the polite way; on later passes (or if refused) set the hidden flag directly.
+            let hid = app.hide()
+            if !hid || attempt > 0, Permissions.hasAccessibility {
+                AXUIElementSetAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
+                                             kAXHiddenAttribute as CFString, kCFBooleanTrue)
+            }
+        }
+        if attempt < 5 { after(0.2) { hidePass(attempt + 1) } }
     }
 
     // MARK: restoring
