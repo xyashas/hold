@@ -7,6 +7,9 @@ struct WindowCard: View, Equatable {
     let icon: NSImage
     let selected: Bool
     var query = ""
+    var onClose: () -> Void = {}
+    @State private var hovering = false
+    @State private var hoverX = false
 
     static func == (a: WindowCard, b: WindowCard) -> Bool {
         a.window == b.window && a.thumbnail === b.thumbnail && a.icon === b.icon && a.selected == b.selected && a.query == b.query
@@ -32,6 +35,25 @@ struct WindowCard: View, Equatable {
                 }
             }
             .animation(.easeOut(duration: 0.25), value: thumbnail != nil)
+            .overlay(alignment: .topLeading) {
+                // Close, like the red dot: shown on hover or when selected.
+                if hovering || selected {
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(hoverX ? Color.white : Theme.label1)
+                            .frame(width: 22, height: 22)
+                            .background(Circle().fill(hoverX ? Theme.danger : Color.black.opacity(0.72)))
+                            .overlay(Circle().strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75))
+                            .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoverX = h } }
+                    .help("Close window (⌘W)")
+                    .padding(7)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                }
+            }
             .frame(height: 116)
             .frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -56,6 +78,7 @@ struct WindowCard: View, Equatable {
         }
         .scaleEffect(selected ? 1.03 : 1)
         .animation(Theme.Motion.select, value: selected)
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
     }
 }
 

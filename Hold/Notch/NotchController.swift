@@ -24,7 +24,7 @@ struct ToastInfo: Equatable {
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
-enum CellAction { case activate, copy, pin, remove, reveal, rename }
+enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit }
 
 /// Owns the notch surface: which state it's in, the animated shape values, the panel's
 /// search/selection state, and the keyboard and mouse handling around it.
@@ -85,7 +85,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename }
     var footerHints: [(String, String)] {
         var h: [(String, String)] = [("↑↓", "Navigate")]
         switch selectedResult {
-        case .window?: h.append(("↩", "Switch"))
+        case .window?: h += [("↩", "Switch"), ("⌘W", "Close")]
         case .clip?:
             h += [("↩", "Paste"), ("⌘C", "Copy")]
             if let first = actions(for: selectedResult).first { h.append(("⌘↩", first.title)) } else { h.append(("⌘P", "Pin")) }
@@ -344,6 +344,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename }
         case .remove: removeSelection()
         case .reveal: revealSelection()
         case .rename: if case .session(let s)? = selected { renameSession(s) }
+        case .close: closeSelectedWindow()
+        case .quit: quitSelectedApp()
         }
     }
 
@@ -455,6 +457,33 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename }
                 self.showNotice(title: "Nothing to save", detail: "Open a few windows first",
                                 symbol: "macwindow", style: .warning)
             }
+        }
+    }
+
+    // MARK: closing windows
+
+    /// ⌘W or the card's ✕: closes the window and keeps the panel open, selection staying put.
+    func closeSelectedWindow() {
+        guard case .window(let w)? = selected else { return }
+        guard Permissions.hasAccessibility else { return }
+        light("⌘W")
+        Feel.tick()
+        withAnimation(Theme.Motion.quint) {
+            app.windows.close(w)
+            rebuild()
+            selection = min(selection, max(0, flat.count - 1))
+        }
+    }
+
+    /// ⌘Q: quits the selected window's app.
+    func quitSelectedApp() {
+        guard case .window(let w)? = selected else { return }
+        light("⌘Q")
+        Feel.tick()
+        withAnimation(Theme.Motion.quint) {
+            app.windows.quitApp(of: w)
+            rebuild()
+            selection = min(selection, max(0, flat.count - 1))
         }
     }
 
@@ -616,6 +645,12 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename }
         case "p": light("⌘P"); pinSelection()
         case "k": light("⌘K"); app.collect.toggle()
         case "s": saveSession(clear: false)
+        case "w":
+            guard case .window? = selected else { return false }
+            closeSelectedWindow()
+        case "q":
+            guard case .window? = selected else { return false }
+            quitSelectedApp()
         case ",": dismiss(); app.openSettings()
         default: return false
         }

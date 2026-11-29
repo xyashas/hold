@@ -126,7 +126,7 @@ struct PanelView: View {
             case .window(let w):
                 // Equatable: only the cards whose inputs changed are re-rendered while you move.
                 WindowCard(window: w, thumbnail: windows.thumbnails[w.id], icon: windows.appIcon(for: w), selected: selected,
-                           query: c.query)
+                           query: c.query, onClose: { c.perform(.close, r.id) })
                     .equatable()
             case .clip(let item):
                 ClipRow(item: item, image: item.kind == .image ? clipboard.image(for: item) : nil, selected: selected,
@@ -185,9 +185,12 @@ struct PanelView: View {
     @ViewBuilder
     private func menu(for r: HoldResult) -> some View {
         switch r {
-        case .window:
+        case .window(let w):
             Button("Switch to Window") { c.perform(.activate, r.id) }
             Button("Copy Title") { c.perform(.copy, r.id) }
+            Divider()
+            Button("Close Window") { c.perform(.close, r.id) }
+            Button("Quit \(w.appName)") { c.perform(.quit, r.id) }
         case .clip(let item):
             Button("Paste") { c.perform(.activate, r.id) }
             Button("Copy") { c.perform(.copy, r.id) }

@@ -245,6 +245,46 @@ import ScreenCaptureKit
         }
     }
 
+    // MARK: - Closing (added by Claude)
+
+    /// Closes that exact window by pressing its close button through Accessibility, the same
+    /// as clicking the red dot, so the app still asks about unsaved changes. The card is
+    /// removed straight away; a refresh shortly after reconciles with what really happened.
+    func close(_ window: WindowInfo) {
+        guard AXIsProcessTrusted() else { return }
+        windows.removeAll { $0.id == window.id }
+        thumbnails[window.id] = nil
+        Task.detached(priority: .userInitiated) {
+            Self.closeWithAX(window)
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            await self?.refresh()
+        }
+    }
+
+    /// Quits the app that owns the window (the app asks about unsaved work as usual).
+    func quitApp(of window: WindowInfo) {
+        windows.removeAll { $0.pid == window.pid }
+        NSRunningApplication(processIdentifier: window.pid)?.terminate()
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            await self?.refresh()
+        }
+    }
+
+    private nonisolated static func closeWithAX(_ target: WindowInfo) {
+        let appElement = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetMessagingTimeout(appElement, axMessagingTimeout)
+        guard let axWindow = findMatchingAXWindow(in: appElement, for: target) else { return }
+        var button: CFTypeRef?
+        if AXUIElementCopyAttributeValue(axWindow, kAXCloseButtonAttribute as CFString, &button) == .success,
+           let b = button, CFGetTypeID(b) == AXUIElementGetTypeID() {
+            let err = AXUIElementPerformAction(b as! AXUIElement, kAXPressAction as CFString)
+            if err != .success { logger.debug("Close press failed for \(target.id): AXError \(err.rawValue)") }
+        }
+    }
+
     func appIcon(for window: WindowInfo) -> NSImage {
         if let cached = iconCache[window.pid] {
             return cached
