@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
@@ -6,6 +7,8 @@ import SwiftUI
     private var app: AppState!
     private var status: StatusItemController!
     private var gesture: HoldGesture!
+    /// ⌥⌘G (or the chosen trigger keys + G) from anywhere: Grab.
+    private var grabKey: GlobalHotKey?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
     private var bag = Set<AnyCancellable>()
@@ -32,6 +35,17 @@ import SwiftUI
             self.app.notch.prime(on)
         }
         gesture.start()
+
+        grabKey = GlobalHotKey(id: 1, keyCode: kVK_ANSI_G, modifiers: app.settings.trigger.flags) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.onboardingWindow?.isVisible != true else { return }
+                self.gesture.interrupt()
+                self.app.grab.start()
+            }
+        }
+        app.settings.$trigger.sink { [weak self] t in
+            self?.grabKey?.register(keyCode: kVK_ANSI_G, modifiers: t.flags)
+        }.store(in: &bag)
 
         status = StatusItemController(app: app, delegate: self)
 

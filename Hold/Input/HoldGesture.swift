@@ -64,7 +64,8 @@ import AppKit
     }
 
     /// Another key or a click during the 200 ms wait means the user is doing a shortcut.
-    private func interrupt() {
+    /// Also called when a Hold shortcut (like ⌥⌘G) fires, so the panel doesn't open as well.
+    func interrupt() {
         guard down, !isHeld else { return }
         cancelled = true
         timer?.cancel()

@@ -89,7 +89,7 @@ enum CellAction { case activate, copy, pin, remove, reveal }
         case nil: break
         }
         if selectedResult != nil { h.append(("space", previewing ? "Close preview" : "Preview")) }
-        h.append(("⌘G", "Grab text"))
+        h.append(("⌘G", "Grab text"))  // ⌥⌘G works from anywhere too
         return h
     }
 

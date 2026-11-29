@@ -27,7 +27,7 @@ import AppKit
         menu.removeAllItems()
         let trigger = app.settings.trigger.label
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
-        add(menu, "Grab Text from Screen   (hold \(trigger), tap G)", #selector(grabText))
+        add(menu, "Grab Text from Screen   (\(trigger)G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
         menu.addItem(.separator())
         add(menu, "Clear Clipboard History…", #selector(clearHistory))

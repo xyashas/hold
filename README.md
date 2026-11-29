@@ -4,7 +4,7 @@
 
 - **Find it:** jump to any open window.
 - **Hold it:** everything you copy is kept. Copy a few things in a row and **Collect** starts by itself: each ⌘V pastes the next thing you copied, in order. (Or start it by hand with ⌘K.)
-- **Grab it:** hold **⌥⌘** and tap **G**, drag a box over any text on screen (images, videos, locked PDFs, QR codes) and it's copied. Read on-device with Vision.
+- **Grab it:** press **⌥⌘G** from anywhere, drag a box over any text on screen (images, videos, locked PDFs, QR codes) and it's copied. Read on-device with Vision.
 - **Send it:** drop files on the notch to hold them, then drag them out into any app.
 
 Status: **v0.1, in production.** Built in public.

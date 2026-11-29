@@ -23,9 +23,16 @@ import ScreenCaptureKit
     func start() {
         guard !isActive else { return }
         guard Permissions.hasScreenRecording else {
-            app.notch.showNotice(title: "Allow Screen Recording", detail: "Grab reads text from what's on your screen",
-                                 symbol: "rectangle.dashed.badge.record", style: .warning)
+            // Say what's needed and take the user straight there. macOS only applies the
+            // permission after Hold restarts, so say that too.
+            if app.notch.mode == .open { app.notch.dismiss(restoreFocus: false) }
             Permissions.requestScreenRecording()
+            after(0.3) { [weak self] in
+                self?.app.notch.showNotice(title: "Grab needs Screen Recording",
+                                           detail: "Turn on Hold in Settings, then reopen Hold",
+                                           symbol: "rectangle.dashed.badge.record", style: .warning)
+            }
+            after(0.9) { Permissions.openScreenRecordingSettings() }
             return
         }
         isActive = true
