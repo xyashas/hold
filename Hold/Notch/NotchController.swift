@@ -427,11 +427,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             if let u = app.shelf.url(for: f) { NSWorkspace.shared.open(u) }
         case .session(let s):
             dismiss(restoreFocus: false)
-            app.sessions.restore(s)
-            after(0.35) { [weak self] in
-                self?.showNotice(title: "Restoring \u{201C}\(s.name)\u{201D}", detail: s.summary,
-                                 symbol: "square.stack.3d.up.fill", style: .success)
-            }
+            restoreWithAnimation(s)
         }
     }
 
@@ -448,7 +444,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             if clear {
                 saved = await self.saveAndSuck()
             } else {
-                saved = await self.app.sessions.saveCurrent(from: self.app.windows)
+                await self.app.windows.refresh()
+                let me = Bundle.main.bundleIdentifier
+                let wins = self.app.windows.windows.filter { $0.bundleID != me }
+                var snaps: [CGWindowID: CGImage] = [:]
+                if Permissions.hasScreenRecording {
+                    for s in await SuckIntoNotch.capture(wins) { snaps[s.windowID] = s.image }
+                }
+                saved = await self.app.sessions.saveCurrent(from: self.app.windows, prefetched: wins, snapshots: snaps)
             }
             if let s = saved {
                 self.showNotice(title: clear ? "Saved. Desktop cleared." : "Session saved", detail: "\(s.summary) · ⌥⌘ to bring it back",
@@ -478,11 +481,37 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             await SuckIntoNotch.play(shots) { self?.gulp() }
         }
         // Give the overlay a frame to land before the real windows go.
-        try? await Task.sleep(nanoseconds: 30_000_000)
+        try? await Task.sleep(nanoseconds: 40_000_000)
         SessionStore.clearDesktop()
-        let saved = await app.sessions.saveCurrent(from: app.windows, prefetched: wins)
+        var snaps: [CGWindowID: CGImage] = [:]
+        for s in shots { snaps[s.windowID] = s.image }
+        let saved = await app.sessions.saveCurrent(from: app.windows, prefetched: wins, snapshots: snaps)
         await animation.value
         return saved
+    }
+
+    /// Restore: windows are thrown out of the notch to where they were, and the real apps
+    /// come back underneath just as they land. Hidden apps return instantly, so the snapshots
+    /// dissolve quickly; apps that have to launch get a longer hand-over.
+    private func restoreWithAnimation(_ s: WindowSession) {
+        Task { [weak self] in
+            guard let self else { return }
+            var shots: [SuckIntoNotch.Shot] = []
+            if !Theme.Motion.reduce { shots = await self.app.sessions.shots(for: s) }
+            let warm = self.app.sessions.allRunning(s)
+            // Apps that aren't running start launching straight away; hidden ones wait to be un-hidden on landing.
+            await SuckIntoNotch.playOut(shots, hold: warm ? 0.12 : 0.9,
+                onLaunch: { [weak self] in
+                    self?.gulp()
+                    if !warm || shots.isEmpty { self?.app.sessions.restore(s) }
+                },
+                onLanded: { [weak self] in
+                    if warm && !shots.isEmpty { self?.app.sessions.restore(s) }
+                })
+            self.app.sessions.focusFront(of: s)
+            self.showNotice(title: "Welcome back", detail: "\u{201C}\(s.name)\u{201D} · \(s.summary)",
+                            symbol: "square.stack.3d.up.fill", style: .success)
+        }
     }
 
     /// The notch swallows: a quick swell and settle as the last window goes in.

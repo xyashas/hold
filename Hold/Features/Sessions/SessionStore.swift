@@ -1,5 +1,7 @@
 import AppKit
 import ApplicationServices
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Window sessions: save every open window (and every browser tab) as one named session,
 /// then bring the whole setup back later: apps reopen, documents reopen, tabs come back,
@@ -13,6 +15,8 @@ struct SessionWindow: Codable, Equatable {
     var frame: CGRect
     /// File URL of the document the window shows, when the app reports one.
     var document: String?
+    /// A JPEG of the window as it looked when saved (for the restore animation).
+    var snapshot: String? = nil
 }
 
 struct SessionTab: Codable, Hashable {
@@ -54,6 +58,11 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     @Published private(set) var isSaving = false
 
     private let file = AppPaths.support.appendingPathComponent("sessions.json")
+    private nonisolated static let snapDir: URL = {
+        let d = AppPaths.support.appendingPathComponent("session-snapshots", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }()
 
     init() { load() }
 
@@ -63,7 +72,7 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     /// `prefetched`: a window list taken a moment ago. Clear Desktop passes it so the apps can
     /// be hidden straight away; documents and tabs are still readable once they're hidden.
     func saveCurrent(from windowService: WindowService, name: String? = nil,
-                     prefetched: [WindowInfo]? = nil) async -> WindowSession? {
+                     prefetched: [WindowInfo]? = nil, snapshots: [CGWindowID: CGImage] = [:]) async -> WindowSession? {
         guard !isSaving else { return nil }
         isSaving = true
         defer { isSaving = false }
@@ -85,14 +94,50 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
         if Permissions.hasAccessibility { docs = await Task.detached { Self.documents(for: keys) }.value }
         let tabs = await Task.detached { Browsers.readTabs(of: Array(browsers)) }.value
 
-        let session = WindowSession(
-            name: name ?? Self.defaultName(for: wins.map(\.appName)),
-            windows: wins.map { SessionWindow(bundleID: $0.bundleID, appName: $0.appName, title: $0.title,
-                                              frame: $0.frame, document: docs[$0.id]) },
-            browserWindows: tabs)
+        let sid = UUID()
+        var toWrite: [(CGImage, URL)] = []
+        let windows: [SessionWindow] = wins.enumerated().map { i, w in
+            var sw = SessionWindow(bundleID: w.bundleID, appName: w.appName, title: w.title, frame: w.frame, document: docs[w.id])
+            if let img = snapshots[w.id] {
+                let name = "\(sid.uuidString)-\(i).jpg"
+                sw.snapshot = name
+                toWrite.append((img, Self.snapDir.appendingPathComponent(name)))
+            }
+            return sw
+        }
+        let session = WindowSession(id: sid, name: name ?? Self.defaultName(for: wins.map(\.appName)),
+                                    windows: windows, browserWindows: tabs)
         sessions.insert(session, at: 0)
         persist()
+        if !toWrite.isEmpty {
+            Task.detached(priority: .utility) { for (img, url) in toWrite { Self.writeJPEG(img, to: url) } }
+        }
         return session
+    }
+
+    // MARK: snapshots
+
+    /// The saved window pictures, ready for the restore animation (front-most = order 0).
+    func shots(for s: WindowSession) async -> [SuckIntoNotch.Shot] {
+        let items: [(Int, String, CGRect)] = s.windows.enumerated().compactMap { i, w in
+            w.snapshot.map { (i, $0, w.frame) }
+        }
+        guard !items.isEmpty else { return [] }
+        let dir = Self.snapDir
+        return await Task.detached(priority: .userInitiated) {
+            items.compactMap { i, name, frame -> SuckIntoNotch.Shot? in
+                let url = dir.appendingPathComponent(name)
+                guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+                      let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
+                return SuckIntoNotch.Shot(windowID: CGWindowID(i), image: img, frame: frame, order: i)
+            }
+        }.value
+    }
+
+    private nonisolated static func writeJPEG(_ img: CGImage, to url: URL) {
+        guard let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.86] as CFDictionary)
+        CGImageDestinationFinalize(dest)
     }
 
     /// Saves, then hides every app in the session so the desktop is clear.
@@ -110,8 +155,11 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     /// checks a few times and re-hides any app that popped back, through Accessibility if
     /// `hide()` was refused.
     static func clearDesktop() {
+        // One system call, the same as ⌥⌘H from Hold: everything else hides at once, so no
+        // app gets re-activated (and un-hidden) halfway through. Then a few checks for stragglers.
         NSApp.activate(ignoringOtherApps: true)
-        after(0.08) { hidePass(0) }
+        NSApp.hideOtherApplications(nil)
+        after(0.25) { hidePass(1) }
     }
 
     private static func hidePass(_ attempt: Int) {
@@ -128,7 +176,7 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
                                              kAXHiddenAttribute as CFString, kCFBooleanTrue)
             }
         }
-        if attempt < 5 { after(0.2) { hidePass(attempt + 1) } }
+        if attempt < 5 { after(0.18) { hidePass(attempt + 1) } }
     }
 
     // MARK: restoring
@@ -143,11 +191,11 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
                 .filter { FileManager.default.fileExists(atPath: $0.path) }
             let cfg = NSWorkspace.OpenConfiguration()
             cfg.activates = false
+            let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
+            running?.unhide()
             if !docs.isEmpty {
                 ws.open(docs, withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
-            } else if let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-                running.unhide()
-            } else if Browsers.kind(for: bundleID) == nil {
+            } else if running == nil, Browsers.kind(for: bundleID) == nil {
                 ws.openApplication(at: appURL, configuration: cfg, completionHandler: nil)
             }
         }
@@ -174,8 +222,26 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     // MARK: editing
 
     func remove(_ id: UUID) {
+        let names = sessions.first { $0.id == id }?.windows.compactMap(\.snapshot) ?? []
         sessions.removeAll { $0.id == id }
         persist()
+        let dir = Self.snapDir
+        Task.detached(priority: .utility) {
+            for n in names { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) }
+        }
+    }
+
+    /// Whether every app in the session is already running (just hidden), so the real
+    /// windows will be back the instant they're un-hidden.
+    func allRunning(_ s: WindowSession) -> Bool {
+        s.bundleIDs.allSatisfy { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty }
+    }
+
+    /// Brings the session's front-most app forward once everything is back.
+    func focusFront(of s: WindowSession) {
+        guard let b = s.windows.first?.bundleID,
+              let app = NSRunningApplication.runningApplications(withBundleIdentifier: b).first else { return }
+        app.activate(options: [])
     }
 
     func rename(_ id: UUID, to name: String) {

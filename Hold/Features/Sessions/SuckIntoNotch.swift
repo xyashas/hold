@@ -2,15 +2,19 @@ import AppKit
 import QuartzCore
 import ScreenCaptureKit
 
-/// "Save & Clear Desktop": every window gets pulled up into the notch.
+/// The window-session animations.
 ///
-/// Snapshots of the windows are laid over the screen exactly where the real ones are, so the
-/// moment the apps are hidden underneath nothing visibly changes. Then each snapshot is
-/// drawn up a curved path into the notch: it squashes and narrows, speeds up as it
-/// approaches (suction, not a slide), and fades out at the lip. Nearest windows go first and
-/// the rest stream in after them.
+/// **In** (Save & Clear): snapshots are laid over the screen exactly where the real windows
+/// are, the apps are hidden underneath, and each snapshot is drawn up a curved path into the
+/// notch: a tiny wind-up, then it narrows and squashes as it speeds toward the lip and fades
+/// as it goes in. Nearest windows first, the rest streaming after.
+///
+/// **Out** (Restore): the same in reverse. Windows are thrown out of the notch, unfurl along
+/// the curve and settle into their exact frames; the real apps come back underneath as they
+/// land and the snapshots dissolve into them.
 enum SuckIntoNotch {
     struct Shot {
+        let windowID: CGWindowID
         let image: CGImage
         /// Global, top-left origin (CoreGraphics / ScreenCaptureKit space).
         let frame: CGRect
@@ -18,12 +22,17 @@ enum SuckIntoNotch {
         let order: Int
     }
 
+    static let duration: CFTimeInterval = 0.72
+    private static let stagger: CFTimeInterval = 0.05
+    private static let maxStagger: CFTimeInterval = 0.36
+
     // MARK: capture
 
     /// Full-quality snapshots of the given windows, captured in parallel.
     static func capture(_ windows: [WindowInfo]) async -> [Shot] {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return [] }
-        let order = Dictionary(windows.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var order: [CGWindowID: Int] = [:]
+        for (i, w) in windows.enumerated() where order[w.id] == nil { order[w.id] = i }
         let targets = content.windows.filter { order[$0.windowID] != nil }
         return await withTaskGroup(of: Shot?.self) { group in
             for w in targets {
@@ -39,7 +48,7 @@ enum SuckIntoNotch {
     private static func shot(_ w: SCWindow, order: Int) async -> Shot? {
         let f = w.frame
         guard f.width > 40, f.height > 40 else { return nil }
-        let scale = min(2, 1600 / max(f.width, f.height))
+        let scale = min(2, 1800 / max(f.width, f.height))
         let config = SCStreamConfiguration()
         config.width = max(1, Int(f.width * scale))
         config.height = max(1, Int(f.height * scale))
@@ -47,21 +56,26 @@ enum SuckIntoNotch {
         config.ignoreShadowsSingleWindow = true
         guard let img = try? await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: w),
                                                                    configuration: config) else { return nil }
-        return Shot(image: img, frame: f, order: order)
+        return Shot(windowID: w.windowID, image: img, frame: f, order: order)
     }
 
-    // MARK: playback
+    // MARK: shared stage
 
-    static let duration: CFTimeInterval = 0.62
-
-    /// Puts the snapshots on screen immediately (call before hiding the apps), animates them
-    /// into the notch, calls `onSwallow` as the last one goes in, and cleans up.
-    /// Returns when the animation has finished.
-    @MainActor static func play(_ shots: [Shot], onSwallow: @escaping @MainActor () -> Void) async {
-        guard !shots.isEmpty, let primaryHeight = NSScreen.screens.first?.frame.height else { return }
-
-        // One transparent overlay per screen, just under the notch's own window.
+    private struct Stage {
         var overlays: [(screen: NSScreen, window: NSPanel, root: CALayer)] = []
+        func close() { overlays.forEach { $0.window.orderOut(nil) } }
+    }
+
+    private struct Flight {
+        let layer: CALayer
+        let home: CGPoint       // the window's centre on its screen
+        let notch: CGPoint      // where the notch is on that screen
+        let distance: CGFloat
+    }
+
+    /// One transparent, click-through overlay per screen, just under the notch's own window.
+    @MainActor private static func makeStage() -> Stage {
+        var stage = Stage()
         for screen in NSScreen.screens {
             let w = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             w.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
@@ -77,110 +91,222 @@ enum SuckIntoNotch {
             v.wantsLayer = true
             w.contentView = v
             w.setFrame(screen.frame, display: false)
-            overlays.append((screen, w, v.layer!))
+            stage.overlays.append((screen, w, v.layer!))
         }
+        return stage
+    }
 
-        struct Flight { let layer: CALayer; let start: CGPoint; let target: CGPoint; let distance: CGFloat; let root: CALayer }
+    /// Puts every snapshot on the stage (back-most first, so stacking matches the screen).
+    @MainActor private static func place(_ shots: [Shot], on stage: Stage, visible: Bool) -> [Flight] {
+        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return [] }
         var flights: [Flight] = []
-
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        // Back-most first so the frontmost window sits on top, as it does on screen.
         for s in shots.sorted(by: { $0.order > $1.order }) {
             let cocoa = CGRect(x: s.frame.minX, y: primaryHeight - s.frame.maxY, width: s.frame.width, height: s.frame.height)
             let center = CGPoint(x: cocoa.midX, y: cocoa.midY)
-            guard let o = overlays.first(where: { NSPointInRect(center, $0.screen.frame) }) ?? overlays.first else { continue }
+            guard let o = stage.overlays.first(where: { NSPointInRect(center, $0.screen.frame) }) ?? stage.overlays.first else { continue }
             let local = cocoa.offsetBy(dx: -o.screen.frame.minX, dy: -o.screen.frame.minY)
 
             let layer = CALayer()
             layer.frame = local
             layer.contents = s.image
             layer.contentsGravity = .resize
+            layer.contentsScale = 2
             layer.cornerRadius = 10
             layer.cornerCurve = .continuous
             layer.masksToBounds = true
             layer.minificationFilter = .trilinear
+            layer.allowsEdgeAntialiasing = true
+            layer.opacity = visible ? 1 : 0
             o.root.addSublayer(layer)
 
-            // Into the notch: top centre of that screen, just under the bezel.
-            let target = CGPoint(x: o.screen.frame.width / 2, y: o.screen.frame.height - 6)
-            flights.append(Flight(layer: layer, start: CGPoint(x: local.midX, y: local.midY), target: target,
-                                  distance: hypot(target.x - local.midX, target.y - local.midY), root: o.root))
+            let notch = CGPoint(x: o.screen.frame.width / 2, y: o.screen.frame.height - 6)
+            flights.append(Flight(layer: layer, home: CGPoint(x: local.midX, y: local.midY), notch: notch,
+                                  distance: hypot(notch.x - local.midX, notch.y - local.midY)))
         }
         CATransaction.commit()
-        overlays.forEach { $0.window.orderFrontRegardless() }
+        stage.overlays.forEach { $0.window.orderFrontRegardless() }
+        return flights
+    }
 
-        // A soft glow at each notch that swells while windows pour in.
-        for o in overlays {
-            let glow = CAGradientLayer()
-            glow.type = .radial
-            glow.colors = [NSColor(hex: 0x7C6CFF, alpha: 0.55).cgColor, NSColor(hex: 0x7C6CFF, alpha: 0).cgColor]
-            glow.startPoint = CGPoint(x: 0.5, y: 0.5)
-            glow.endPoint = CGPoint(x: 1, y: 1)
-            glow.bounds = CGRect(x: 0, y: 0, width: 520, height: 260)
-            glow.position = CGPoint(x: o.screen.frame.width / 2, y: o.screen.frame.height)
-            glow.opacity = 0
-            o.root.addSublayer(glow)
+    @MainActor private static func glow(on stage: Stage, from start: CFTimeInterval, length: CFTimeInterval) {
+        for o in stage.overlays {
+            let g = CAGradientLayer()
+            g.type = .radial
+            g.colors = [NSColor(hex: 0x7C6CFF, alpha: 0.55).cgColor, NSColor(hex: 0x7C6CFF, alpha: 0).cgColor]
+            g.startPoint = CGPoint(x: 0.5, y: 0.5)
+            g.endPoint = CGPoint(x: 1, y: 1)
+            g.bounds = CGRect(x: 0, y: 0, width: 560, height: 280)
+            g.position = CGPoint(x: o.screen.frame.width / 2, y: o.screen.frame.height)
+            g.opacity = 0
+            o.root.addSublayer(g)
             let a = CAKeyframeAnimation(keyPath: "opacity")
-            a.values = [0, 0.9, 1, 0]
-            a.keyTimes = [0, 0.35, 0.8, 1]
-            a.duration = duration + 0.45
-            a.beginTime = CACurrentMediaTime() + 0.05
+            a.values = [0, 0.95, 1, 0]
+            a.keyTimes = [0, 0.3, 0.75, 1]
+            a.calculationMode = .cubic
+            a.duration = length
+            a.beginTime = start
             a.fillMode = .both
             a.isRemovedOnCompletion = false
-            glow.add(a, forKey: "glow")
+            g.add(a, forKey: "glow")
         }
+    }
 
-        // Nearest first, then the rest stream in.
-        flights.sort { $0.distance < $1.distance }
-        let now = CACurrentMediaTime() + 0.04
-        let suction = CAMediaTimingFunction(controlPoints: 0.55, 0, 0.8, 0.3)
+    /// The curve between a window and the notch: rises first, then swings in.
+    private static func curve(from a: CGPoint, to b: CGPoint) -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: a)
+        p.addQuadCurve(to: b, control: CGPoint(x: a.x + (b.x - a.x) * 0.18, y: a.y + (b.y - a.y) * 0.9))
+        return p
+    }
+
+    private static func frames() async { try? await Task.sleep(nanoseconds: 34_000_000) }
+
+    // MARK: in: into the notch
+
+    /// Shows the snapshots immediately (call before hiding the apps), pulls them into the
+    /// notch, calls `onSwallow` as the last one goes in, then cleans up.
+    @MainActor static func play(_ shots: [Shot], onSwallow: @escaping @MainActor () -> Void) async {
+        guard !shots.isEmpty else { return }
+        let stage = makeStage()
+        let flights = place(shots, on: stage, visible: true).sorted { $0.distance < $1.distance }
+        // Let the images reach the GPU before anything moves, so frame one doesn't hitch.
+        await frames()
+
+        let start = CACurrentMediaTime() + 0.02
+        let suction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.75, 0.25)
         var last: CFTimeInterval = 0
         for (i, f) in flights.enumerated() {
-            let delay = min(Double(i) * 0.045, 0.32)
+            let delay = min(Double(i) * stagger, maxStagger)
             last = max(last, delay)
 
-            // Up first, then curving in: a pull, not a straight slide.
-            let path = CGMutablePath()
-            path.move(to: f.start)
-            path.addQuadCurve(to: f.target, control: CGPoint(x: f.start.x + (f.target.x - f.start.x) * 0.18,
-                                                             y: f.start.y + (f.target.y - f.start.y) * 0.9))
             let move = CAKeyframeAnimation(keyPath: "position")
-            move.path = path
+            move.path = curve(from: f.home, to: f.notch)
             move.timingFunction = suction
+            move.calculationMode = .paced
 
-            // Genie-ish squash: narrows faster than it shortens, then collapses into the lip.
+            // A tiny wind-up, then it narrows faster than it shortens and pinches into the lip.
             let squash = CAKeyframeAnimation(keyPath: "transform")
             squash.values = [CATransform3DIdentity,
+                             CATransform3DMakeScale(1.025, 1.025, 1),
                              CATransform3DMakeScale(0.84, 0.93, 1),
-                             CATransform3DMakeScale(0.36, 0.52, 1),
-                             CATransform3DMakeScale(0.025, 0.04, 1)].map { NSValue(caTransform3D: $0) }
-            squash.keyTimes = [0, 0.28, 0.68, 1]
+                             CATransform3DMakeScale(0.34, 0.5, 1),
+                             CATransform3DMakeScale(0.02, 0.035, 1)].map { NSValue(caTransform3D: $0) }
+            squash.keyTimes = [0, 0.1, 0.34, 0.72, 1]
+            squash.calculationMode = .cubic
             squash.timingFunction = suction
 
             let fade = CAKeyframeAnimation(keyPath: "opacity")
-            fade.values = [1, 1, 0.9, 0]
-            fade.keyTimes = [0, 0.6, 0.86, 1]
+            fade.values = [1, 1, 0.92, 0]
+            fade.keyTimes = [0, 0.62, 0.88, 1]
 
             let round = CABasicAnimation(keyPath: "cornerRadius")
             round.fromValue = 10
-            round.toValue = 40
+            round.toValue = 48
             round.timingFunction = suction
 
             let group = CAAnimationGroup()
             group.animations = [move, squash, fade, round]
             group.duration = duration
-            group.beginTime = now + delay
+            group.beginTime = start + delay
             group.fillMode = .both
             group.isRemovedOnCompletion = false
-            f.layer.add(group, forKey: "suck")
+            f.layer.add(group, forKey: "in")
         }
-
         let total = last + duration
-        // The notch gulps as the last window goes in.
-        try? await Task.sleep(nanoseconds: UInt64(max(0, total - 0.12) * 1_000_000_000))
+        glow(on: stage, from: start, length: total + 0.3)
+
+        try? await Task.sleep(nanoseconds: UInt64(max(0, total - 0.1) * 1_000_000_000))
         onSwallow()
-        try? await Task.sleep(nanoseconds: 180_000_000)
-        overlays.forEach { $0.window.orderOut(nil) }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        stage.close()
+    }
+
+    // MARK: out: thrown back out of the notch
+
+    /// Throws the snapshots out of the notch to their saved frames. `onLanded` runs as they
+    /// settle (bring the real apps back then); the snapshots stay up `hold` seconds more and
+    /// dissolve into the real windows.
+    @MainActor static func playOut(_ shots: [Shot], hold: Double,
+                                   onLaunch: @escaping @MainActor () -> Void,
+                                   onLanded: @escaping @MainActor () -> Void) async {
+        guard !shots.isEmpty else { onLaunch(); onLanded(); return }
+        let stage = makeStage()
+        // Farthest first out of the notch, so the nearest (usually the front ones) land last, on top.
+        let flights = place(shots, on: stage, visible: false).sorted { $0.distance > $1.distance }
+        await frames()
+        onLaunch()
+
+        let start = CACurrentMediaTime() + 0.02
+        let spit = CAMediaTimingFunction(controlPoints: 0.2, 0.75, 0.25, 1)
+        var last: CFTimeInterval = 0
+        for (i, f) in flights.enumerated() {
+            let delay = min(Double(i) * stagger, maxStagger)
+            last = max(last, delay)
+
+            let move = CAKeyframeAnimation(keyPath: "position")
+            move.path = curve(from: f.home, to: f.notch).reversedForAnimation(from: f.notch, to: f.home)
+            move.timingFunction = spit
+            move.calculationMode = .paced
+
+            // Pops out as a sliver, unfurls, overshoots a hair, settles.
+            let grow = CAKeyframeAnimation(keyPath: "transform")
+            grow.values = [CATransform3DMakeScale(0.02, 0.035, 1),
+                           CATransform3DMakeScale(0.34, 0.5, 1),
+                           CATransform3DMakeScale(0.9, 0.96, 1),
+                           CATransform3DMakeScale(1.018, 1.018, 1),
+                           CATransform3DIdentity].map { NSValue(caTransform3D: $0) }
+            grow.keyTimes = [0, 0.28, 0.62, 0.86, 1]
+            grow.calculationMode = .cubic
+            grow.timingFunction = spit
+
+            let fade = CAKeyframeAnimation(keyPath: "opacity")
+            fade.values = [0, 0.95, 1, 1]
+            fade.keyTimes = [0, 0.14, 0.4, 1]
+
+            let round = CABasicAnimation(keyPath: "cornerRadius")
+            round.fromValue = 48
+            round.toValue = 10
+            round.timingFunction = spit
+
+            let group = CAAnimationGroup()
+            group.animations = [move, grow, fade, round]
+            group.duration = duration
+            group.beginTime = start + delay
+            group.fillMode = .both
+            group.isRemovedOnCompletion = false
+            f.layer.add(group, forKey: "out")
+        }
+        let total = last + duration
+        glow(on: stage, from: start, length: total * 0.7)
+
+        try? await Task.sleep(nanoseconds: UInt64(max(0, total - 0.06) * 1_000_000_000))
+        onLanded()
+        try? await Task.sleep(nanoseconds: UInt64(hold * 1_000_000_000))
+        // Dissolve into the real windows.
+        for o in stage.overlays {
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 1
+            a.toValue = 0
+            a.duration = 0.28
+            a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            a.fillMode = .forwards
+            a.isRemovedOnCompletion = false
+            o.root.add(a, forKey: "dissolve")
+        }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        stage.close()
+    }
+}
+
+private extension CGPath {
+    /// The same curve as `self` but travelled the other way.
+    func reversedForAnimation(from a: CGPoint, to b: CGPoint) -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: a)
+        // Mirror of curve(from: b, to: a): the control point sits near the notch's height above the window.
+        p.addQuadCurve(to: b, control: CGPoint(x: b.x + (a.x - b.x) * 0.18, y: b.y + (a.y - b.y) * 0.9))
+        return p
     }
 }
