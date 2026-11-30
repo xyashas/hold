@@ -674,8 +674,9 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             shots,
             onFirstFrameRendered: { [weak self] in
                 guard let self else { return }
-                let task = Task { [weak self] in
-                    await self?.app.windows.hideWindows(wins)
+                let task = Task<Void, Never> { [weak self] in
+                    guard let self else { return }
+                    await self.app.windows.hideWindows(wins)
                 }
                 fullHideTask = task
                 // Wait up to 420ms while the opaque cover holds steady so real windows vanish
