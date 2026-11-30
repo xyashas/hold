@@ -29,6 +29,9 @@ import AppKit
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
         add(menu, "Grab Text from Screen   (\(trigger)G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
+        if app.settings.fitEnabled {
+            add(menu, "Fit a File to App Limit…", #selector(fitFile))
+        }
         add(menu, "Save Window Session", #selector(saveSession))
         add(menu, "Save Session & Clear Desktop", #selector(saveAndClear))
         menu.addItem(.separator())
@@ -54,6 +57,19 @@ import AppKit
 
     @objc private func saveSession() { app.notch.saveSession(clear: false) }
     @objc private func saveAndClear() { app.notch.saveSession(clear: true) }
+
+    @objc private func fitFile() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Choose a file to Fit"
+        panel.prompt = "Fit"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            app.fit.start(with: url)
+        }
+    }
 
     @objc private func grabText() {
         // Wait for the menu to close so the overlay can take the mouse.

@@ -54,6 +54,12 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
     @Published var soundEffects: Bool { didSet { d.set(soundEffects, forKey: "soundEffects") } }
     /// Copying two different things in a row (no paste between) starts Collect by itself. On by default.
     @Published var autoCollect: Bool { didSet { d.set(autoCollect, forKey: "autoCollect") } }
+    /// Enable the Fit file-shrinking drop zone and Shelf Fit actions. On by default.
+    @Published var fitEnabled: Bool { didSet { d.set(fitEnabled, forKey: "fitEnabled") } }
+    /// Automatically pick the upload limit matching the frontmost app or browser tab. On by default.
+    @Published var fitAutoDetectApp: Bool { didSet { d.set(fitAutoDetectApp, forKey: "fitAutoDetectApp") } }
+    /// Last app preset selected in Fit (e.g. "discord", "gmail", "whatsapp").
+    @Published var fitLastPresetID: String { didSet { d.set(fitLastPresetID, forKey: "fitLastPresetID") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -73,6 +79,9 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         onboardingDone = d.bool(forKey: "onboardingDone")
         soundEffects = d.bool(forKey: "soundEffects")
         autoCollect = d.object(forKey: "autoCollect") as? Bool ?? true
+        fitEnabled = d.object(forKey: "fitEnabled") as? Bool ?? true
+        fitAutoDetectApp = d.object(forKey: "fitAutoDetectApp") as? Bool ?? true
+        fitLastPresetID = d.string(forKey: "fitLastPresetID") ?? "discord"
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 }

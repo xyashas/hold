@@ -57,7 +57,7 @@ struct PanelView: View {
                         smartActions: c.actions(for: r),
                         onClose: { c.togglePreview() },
                         onPerform: { action in
-                            if action == .activate || action == .copy || action == .reveal || action == .rename {
+                            if action == .activate || action == .copy || action == .reveal || action == .rename || action == .fit {
                                 c.previewing = false
                             }
                             c.perform(action, r.id)
@@ -267,6 +267,8 @@ struct PanelView: View {
                     missing: shelf.isMissing(f),
                     selected: selected,
                     query: c.query,
+                    fitEnabled: settings.fitEnabled,
+                    onFit: { c.perform(.fit, r.id) },
                     onReveal: { c.perform(.reveal, r.id) },
                     onRemove: { c.perform(.remove, r.id) }
                 )
@@ -311,7 +313,10 @@ struct PanelView: View {
             Button("Copy") { c.perform(.copy, r.id) }
             Button("Preview") { c.togglePreview(r.id) }
             Button(item.pinned ? "Unpin" : "Pin") { c.perform(.pin, r.id) }
-            if item.kind == .file || item.kind == .image { Button("Show in Finder") { c.perform(.reveal, r.id) } }
+            if item.kind == .file || item.kind == .image {
+                if settings.fitEnabled { Button("Fit to App Limit…") { c.perform(.fit, r.id) } }
+                Button("Show in Finder") { c.perform(.reveal, r.id) }
+            }
             Divider()
             Button("Delete", role: .destructive) { c.perform(.remove, r.id) }
         case .session:
@@ -323,6 +328,7 @@ struct PanelView: View {
             Button("Delete Session", role: .destructive) { c.perform(.remove, r.id) }
         case .file:
             Button("Open") { c.perform(.activate, r.id) }
+            if settings.fitEnabled { Button("Fit to App Limit…") { c.perform(.fit, r.id) } }
             Button("Preview") { c.togglePreview(r.id) }
             Button("Copy") { c.perform(.copy, r.id) }
             Button("Show in Finder") { c.perform(.reveal, r.id) }

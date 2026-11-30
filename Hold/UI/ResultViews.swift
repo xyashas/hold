@@ -318,12 +318,14 @@ struct FileTile: View, Equatable {
     let missing: Bool
     let selected: Bool
     var query = ""
+    var fitEnabled = true
+    var onFit: () -> Void = {}
     var onReveal: () -> Void = {}
     var onRemove: () -> Void = {}
     @State private var hovering = false
 
     static func == (a: FileTile, b: FileTile) -> Bool {
-        a.file == b.file && a.icon === b.icon && a.missing == b.missing && a.selected == b.selected && a.query == b.query
+        a.file == b.file && a.icon === b.icon && a.missing == b.missing && a.selected == b.selected && a.query == b.query && a.fitEnabled == b.fitEnabled
     }
 
     var body: some View {
@@ -361,6 +363,16 @@ struct FileTile: View, Equatable {
         .overlay(alignment: .topTrailing) {
             if hovering || selected {
                 HStack(spacing: 3) {
+                    if !missing && fitEnabled {
+                        IconActionButton(
+                            symbol: "arrow.down.right.and.arrow.up.left",
+                            help: "Fit to app size limit",
+                            tint: Theme.accentTop,
+                            hoverFill: Theme.accent,
+                            size: 19,
+                            action: onFit
+                        )
+                    }
                     if !missing {
                         IconActionButton(
                             symbol: "folder",
@@ -494,6 +506,9 @@ struct PreviewPane: View {
             IconActionButton(symbol: "xmark", help: "Close Window (⌘W)", hoverFill: Theme.danger, size: 28) { onPerform(.close) }
             IconActionButton(symbol: "power", help: "Quit \(w.appName) (⌘Q)", hoverFill: Theme.danger, size: 28) { onPerform(.quit) }
         case .clip(let c):
+            if c.kind == .file || c.kind == .image {
+                IconActionButton(symbol: "arrow.down.right.and.arrow.up.left", help: "Fit to App Limit", tint: Theme.accentTop, hoverFill: Theme.accent, size: 28) { onPerform(.fit) }
+            }
             IconActionButton(symbol: "doc.on.doc", help: "Copy (⌘C)", size: 28) { onPerform(.copy) }
             IconActionButton(symbol: c.pinned ? "pin.fill" : "pin", help: c.pinned ? "Unpin (⌘P)" : "Pin (⌘P)", active: c.pinned, size: 28) { onPerform(.pin) }
             if c.kind == .file || c.kind == .image {
@@ -501,6 +516,7 @@ struct PreviewPane: View {
             }
             IconActionButton(symbol: "trash", help: "Delete (⌘⌫)", hoverFill: Theme.danger, size: 28) { onPerform(.remove) }
         case .file:
+            IconActionButton(symbol: "arrow.down.right.and.arrow.up.left", help: "Fit to App Limit", tint: Theme.accentTop, hoverFill: Theme.accent, size: 28) { onPerform(.fit) }
             IconActionButton(symbol: "doc.on.doc", help: "Copy (⌘C)", size: 28) { onPerform(.copy) }
             IconActionButton(symbol: "folder", help: "Show in Finder", size: 28) { onPerform(.reveal) }
             IconActionButton(symbol: "trash", help: "Remove from Shelf", hoverFill: Theme.danger, size: 28) { onPerform(.remove) }

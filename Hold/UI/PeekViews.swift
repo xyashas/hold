@@ -573,17 +573,103 @@ struct ToastView: View {
     }
 }
 
-/// Shown while files are dragged over the notch.
+/// Shown while files are dragged over the notch. Splits cleanly into "Hold on Shelf" (left)
+/// and "Drop to Fit" (right) when Fit is enabled.
 struct ShelfDropView: View {
     let message: String?
     let notchHeight: CGFloat
+    var fitEnabled: Bool = true
+    var hoverFit: Bool = false
+    var fitPreset: FitPreset = .defaultPreset
     @State private var bounce = false
     @State private var ripple = false
 
     var body: some View {
         let done = message != nil
+        Group {
+            if done || !fitEnabled {
+                singleBay(done: done)
+            } else {
+                HStack(spacing: 10) {
+                    dropBay(
+                        active: !hoverFit,
+                        accent: Theme.accent,
+                        symbol: "tray.and.arrow.down.fill",
+                        title: "Hold on Shelf",
+                        subtitle: "Keep ready to drag out"
+                    )
+                    dropBay(
+                        active: hoverFit,
+                        accent: Color(hex: fitPreset.accentHex),
+                        symbol: "arrow.down.right.and.arrow.up.left",
+                        title: "Drop to Fit",
+                        subtitle: "\(fitPreset.name) · \(fitPreset.shortLimit)"
+                    )
+                }
+            }
+        }
+        .padding(.top, notchHeight + 10)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 14)
+        .animation(Theme.Motion.pop, value: done)
+        .animation(Theme.Motion.select, value: hoverFit)
+        .onChange(of: done) { _, now in
+            guard now else { return }
+            Feel.engage()
+            ripple = false
+            withAnimation(.easeOut(duration: 0.68)) { ripple = true }
+        }
+        .onAppear {
+            guard !Theme.Motion.reduce else { return }
+            withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) { bounce = true }
+        }
+    }
+
+    private func dropBay(active: Bool, accent: Color, symbol: String, title: String, subtitle: String) -> some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: active ? 2 : 1.25, dash: active ? [7, 4] : [5, 5]))
+            .foregroundStyle(
+                active
+                    ? AnyShapeStyle(LinearGradient(colors: [Theme.accentTop, accent], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    : AnyShapeStyle(Color.white.opacity(0.18))
+            )
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(
+                        RadialGradient(
+                            colors: [accent.opacity(active ? 0.24 : 0.06), accent.opacity(active ? 0.05 : 0.01)],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 140
+                        )
+                    )
+            )
+            .overlay(
+                HStack(spacing: 10) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(active ? Theme.accentTop : Theme.label2)
+                        .shadow(color: active ? accent.opacity(0.6) : .clear, radius: 8)
+                        .offset(y: active && bounce ? 3 : 0)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(active ? Theme.label1 : Theme.label2)
+                        Text(subtitle)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(active ? Theme.label2 : Theme.label3)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 12)
+            )
+            .scaleEffect(active ? 1.015 : 0.985)
+            .opacity(active ? 1 : 0.72)
+    }
+
+    private func singleBay(done: Bool) -> some View {
         let color = done ? Theme.success : Theme.accent
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return RoundedRectangle(cornerRadius: 18, style: .continuous)
             .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: done ? [] : [7, 5]))
             .foregroundStyle(
                 done
@@ -632,19 +718,5 @@ struct ShelfDropView: View {
                     }
                 }
             )
-            .padding(.top, notchHeight + 10)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 14)
-            .animation(Theme.Motion.pop, value: done)
-            .onChange(of: done) { _, now in
-                guard now else { return }
-                Feel.engage()
-                ripple = false
-                withAnimation(.easeOut(duration: 0.68)) { ripple = true }
-            }
-            .onAppear {
-                guard !Theme.Motion.reduce else { return }
-                withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) { bounce = true }
-            }
     }
 }

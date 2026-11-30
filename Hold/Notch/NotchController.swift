@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-enum PeekKind: Equatable { case toast, tray, shelfDrop }
+enum PeekKind: Equatable { case toast, tray, shelfDrop, fit }
 enum NotchMode: Equatable { case collapsed, peek(PeekKind), open }
 
 enum ToastStyle: Equatable { case success, warning }
@@ -30,7 +30,7 @@ struct ToastInfo: Equatable {
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
-enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit }
+enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit, fit }
 
 /// Owns the notch surface: which state it's in, the animated shape values, the panel's
 /// search/selection state, and the keyboard and mouse handling around it.
@@ -80,6 +80,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     @Published private(set) var toast: ToastInfo?
     @Published private(set) var isToastHovered = false
     @Published private(set) var dropMessage: String?
+    @Published private(set) var dragHoverFit = false
+    @Published private(set) var fitPickerOpen = false
     @Published private(set) var hint: String?
     /// Space toggles a large preview of the selected item.
     @Published var previewing = false
@@ -140,6 +142,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             .environmentObject(app.windows)
             .environmentObject(app.shelf)
             .environmentObject(app.collect)
+            .environmentObject(app.fit)
             .environmentObject(app.settings)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
@@ -152,8 +155,9 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         z.onClick = { [weak self] in self?.notchClicked() }
         z.onHover = { [weak self] inside in self?.notchHovered(inside) }
         z.onDragEnter = { [weak self] in self?.dragEntered() }
+        z.onDragMove = { [weak self] overFit in self?.dragMoved(overFit: overFit) }
         z.onDragExit = { [weak self] in self?.dragExited() }
-        z.onDrop = { [weak self] urls in self?.dropped(urls) ?? false }
+        z.onDrop = { [weak self] urls, overFit in self?.dropped(urls, fit: overFit) ?? false }
         hotZone.orderFrontRegardless()
 
         // Keyboard while the panel is open.
@@ -242,6 +246,37 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
             go(.peek(.tray))
         } else if mode == .peek(.tray) {
             go(.collapsed)
+        }
+    }
+
+    func showFit() {
+        toastTask?.cancel()
+        dragExitTask?.cancel()
+        fitPickerOpen = false
+        placeHotZone()
+        if mode == .open { handBackFocus(activatePrevious: false) }
+        go(.peek(.fit))
+    }
+
+    func dismissFit() {
+        fitPickerOpen = false
+        guard mode == .peek(.fit) else { return }
+        go(app.collect.isActive ? .peek(.tray) : .collapsed)
+    }
+
+    func toggleFitPicker(_ open: Bool? = nil) {
+        let next = open ?? !fitPickerOpen
+        guard next != fitPickerOpen else { return }
+        fitPickerOpen = next
+        guard mode == .peek(.fit) else { return }
+        let size = targetSize(.peek(.fit))
+        layoutWindow(for: [.peek(.fit)])
+        if next {
+            panel.makeKeyAndOrderFront(nil)
+        }
+        withAnimation(Theme.Motion.open) {
+            bodyWidth = size.width
+            bodyHeight = size.height
         }
     }
 
@@ -461,7 +496,21 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         case .rename: if case .session(let s)? = selected { renameSession(s) }
         case .close: closeSelectedWindow()
         case .quit: quitSelectedApp()
+        case .fit: fitSelection()
         }
+    }
+
+    private func fitSelection() {
+        guard app.settings.fitEnabled, let r = selected else { return }
+        let targetURL: URL?
+        switch r {
+        case .file(let f): targetURL = app.shelf.url(for: f)
+        case .clip(let c):
+            targetURL = c.kind == .image ? app.clipboard.imageURL(for: c) : app.clipboard.fileURLs(for: c).first
+        default: targetURL = nil
+        }
+        guard let url = targetURL else { return }
+        app.fit.start(with: url)
     }
 
     private func revealSelection() {
@@ -863,6 +912,10 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
 
     /// Returns true when the key was handled and should not reach the search field.
     private func handleKey(_ e: NSEvent) -> Bool {
+        if mode == .peek(.fit), e.keyCode == 53 {
+            if fitPickerOpen { toggleFitPicker(false) } else { app.fit.dismiss() }
+            return true
+        }
         guard mode == .open, e.window === panel || holdActive else { return false }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
         switch e.keyCode {
@@ -937,6 +990,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     private func dragEntered() {
         dragExitTask?.cancel()
         dropMessage = nil
+        dragHoverFit = false
         if mode != .peek(.shelfDrop) {
             if mode == .open { handBackFocus(activatePrevious: false) }
             go(.peek(.shelfDrop))
@@ -948,8 +1002,17 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
                                 width: s.width, height: s.height), display: true)
     }
 
+    private func dragMoved(overFit: Bool) {
+        let next = app.settings.fitEnabled && overFit
+        if next != dragHoverFit {
+            withAnimation(Theme.Motion.select) { dragHoverFit = next }
+            Feel.soft()
+        }
+    }
+
     private func dragExited() {
         dragExitTask?.cancel()
+        dragHoverFit = false
         dragExitTask = after(0.3) { [weak self] in
             guard let self, self.mode == .peek(.shelfDrop) else { return }
             self.placeHotZone()
@@ -957,11 +1020,16 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         }
     }
 
-    private func dropped(_ urls: [URL]) -> Bool {
+    private func dropped(_ urls: [URL], fit: Bool) -> Bool {
         dragExitTask?.cancel()
+        dragHoverFit = false
+        placeHotZone()
+        if fit && app.settings.fitEnabled, let first = urls.first {
+            app.fit.start(with: first)
+            return true
+        }
         let n = app.shelf.add(urls)
         dropMessage = n == 0 ? "Already held" : (n == 1 ? "Holding 1 file" : "Holding \(n) files")
-        placeHotZone()
         after(1.0) { [weak self] in
             guard let self, self.mode == .peek(.shelfDrop) else { return }
             self.go(self.app.collect.isActive ? .peek(.tray) : .collapsed)
@@ -994,7 +1062,10 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
                 height: n.height + 56
             )
         case .peek(.tray): return CGSize(width: max(n.width + 420, 640), height: n.height + 100)
-        case .peek(.shelfDrop): return CGSize(width: max(n.width + 340, 540), height: n.height + 110)
+        case .peek(.shelfDrop):
+            return CGSize(width: max(n.width + (app.settings.fitEnabled ? 390 : 340), app.settings.fitEnabled ? 580 : 540), height: n.height + 114)
+        case .peek(.fit):
+            return CGSize(width: max(n.width + 448, 656), height: n.height + (fitPickerOpen ? 448 : 210))
         case .open:
             return CGSize(width: min(Theme.Notch.openWidth, sw * 0.9),
                           height: min(n.height + Theme.Notch.openHeight, sh * 0.82))

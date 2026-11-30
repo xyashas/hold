@@ -187,6 +187,20 @@ struct SettingsView: View {
                 )
                 cardDivider
                 toggleRow(
+                    title: "Fit files to app limits",
+                    detail: "Show the Drop to Fit bay on the notch and Fit actions on Shelf files.",
+                    isOn: $settings.fitEnabled
+                )
+                if settings.fitEnabled {
+                    cardDivider
+                    toggleRow(
+                        title: "Auto-detect active app limit",
+                        detail: "Automatically target the frontmost app or tab (Discord, Gmail, Slack, GitHub…).",
+                        isOn: $settings.fitAutoDetectApp
+                    )
+                }
+                cardDivider
+                toggleRow(
                     title: "Launch at login",
                     detail: "Start Hold automatically when you log in to your Mac.",
                     isOn: $settings.launchAtLogin

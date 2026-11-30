@@ -59,8 +59,9 @@ final class HotZoneView: NSView {
     var onClick: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     var onDragEnter: (() -> Void)?
+    var onDragMove: ((Bool) -> Void)?
     var onDragExit: (() -> Void)?
-    var onDrop: (([URL]) -> Bool)?
+    var onDrop: (([URL], Bool) -> Bool)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -90,20 +91,28 @@ final class HotZoneView: NSView {
         info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
+    private func isOverFitZone(_ sender: NSDraggingInfo) -> Bool {
+        let p = convert(sender.draggingLocation, from: nil)
+        return p.x >= bounds.midX
+    }
+
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         guard !fileURLs(sender).isEmpty else { return [] }
         onDragEnter?()
+        onDragMove?(isOverFitZone(sender))
         return .copy
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        fileURLs(sender).isEmpty ? [] : .copy
+        guard !fileURLs(sender).isEmpty else { return [] }
+        onDragMove?(isOverFitZone(sender))
+        return .copy
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) { onDragExit?() }
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { true }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        onDrop?(fileURLs(sender)) ?? false
+        onDrop?(fileURLs(sender), isOverFitZone(sender)) ?? false
     }
 }

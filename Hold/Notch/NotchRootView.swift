@@ -5,6 +5,7 @@ import SwiftUI
 /// so text never reflows while the surface springs open.
 struct NotchRootView: View {
     @ObservedObject var c: NotchController
+    @EnvironmentObject var fit: FitController
     @State private var rimFlash = false
 
     var body: some View {
@@ -36,6 +37,13 @@ struct NotchRootView: View {
             return c.dropMessage != nil ? Theme.success : Theme.accent
         case .peek(.tray):
             return c.app.collect.remaining == 0 && !c.app.collect.tray.isEmpty ? Theme.success : Theme.accent
+        case .peek(.fit):
+            switch fit.state {
+            case .done: return Theme.success
+            case .tooLarge: return Theme.warning
+            case .failed: return Theme.danger
+            default: return Theme.accent
+            }
         case .open, .collapsed:
             return Theme.accent
         }
@@ -140,7 +148,16 @@ struct NotchRootView: View {
                 onHover: { c.toastHovering($0) },
                 onTap: { c.toastTapped() }
             )
-        case .peek(.shelfDrop): ShelfDropView(message: c.dropMessage, notchHeight: c.geometry.notchSize.height)
+        case .peek(.shelfDrop):
+            ShelfDropView(
+                message: c.dropMessage,
+                notchHeight: c.geometry.notchSize.height,
+                fitEnabled: c.app.settings.fitEnabled,
+                hoverFit: c.dragHoverFit,
+                fitPreset: c.app.fit.activeDropPreset
+            )
+        case .peek(.fit):
+            FitCardView(notchHeight: c.geometry.notchSize.height, c: c)
         case .collapsed: Color.clear
         }
     }
