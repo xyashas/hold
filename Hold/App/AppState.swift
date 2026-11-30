@@ -14,6 +14,7 @@ import Combine
     private(set) var notch: NotchController!
     private(set) var grab: GrabController!
     private(set) var fit: FitController!
+    private(set) var ask: AskController!
 
     /// Set by the app delegate.
     var openSettings: () -> Void = {}
@@ -32,6 +33,7 @@ import Combine
         notch = NotchController(app: self)
         grab = GrabController(app: self)
         fit = FitController(app: self)
+        ask = AskController(app: self)
 
         clipboard.limit = settings.historyLimit
         settings.$historyLimit.sink { [weak self] v in self?.clipboard.limit = v }.store(in: &bag)

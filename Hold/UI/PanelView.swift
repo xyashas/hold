@@ -12,6 +12,7 @@ struct PanelView: View {
     @EnvironmentObject var shelf: ShelfStore
     @EnvironmentObject var collect: CollectController
     @EnvironmentObject var fit: FitController
+    @EnvironmentObject var ask: AskController
     @EnvironmentObject var settings: AppSettings
     @Namespace private var selectionNS
 
@@ -39,6 +40,7 @@ struct PanelView: View {
             SearchField(
                 text: $c.query,
                 focusToken: c.focusToken,
+                autoFocus: c.tab != .ask,
                 placeholder: searchPlaceholder,
                 matchCount: isSearching ? (c.flat.count + matchingFitPresets.count) : nil
             )
@@ -50,6 +52,7 @@ struct PanelView: View {
                 clipFilter: $c.clipFilter,
                 counts: counts,
                 fitEnabled: settings.fitEnabled,
+                askEnabled: settings.askEnabled,
                 isSearching: isSearching,
                 onSelectTab: { newTab in
                     if isSearching { c.query = "" }
@@ -69,6 +72,7 @@ struct PanelView: View {
                         case .clipboard: clipboardSplitStage
                         case .files: filesSplitStage
                         case .fit: FitScreenView(query: "", onClearQuery: { c.query = "" })
+                        case .ask: AskView(onOpenSettings: { c.openSettings() })
                         }
                     }
                 }
@@ -136,7 +140,8 @@ struct PanelView: View {
     private var searchPlaceholder: String {
         switch c.tab {
         case .fit: return "Search everything, or type an app / custom MB to Fit…"
-        default: return "Search windows, clipboard, files, or Fit apps…"
+        case .ask: return "Search windows, clipboard, files, or Fit apps…"
+        default: return "Search windows, clipboard, files, Fit apps, or ask a question…"
         }
     }
 
@@ -321,10 +326,20 @@ struct PanelView: View {
     // MARK: - Windows & Global Search Results
 
     private var results: some View {
-        ScrollViewReader { proxy in
+        let showAskQuickCard = isSearching && settings.askEnabled && (AskPrompts.looksLikeQuestion(c.query) || (c.sections.isEmpty && matchingFitPresets.isEmpty))
+        return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 22) {
-                    if c.sections.isEmpty && matchingFitPresets.isEmpty {
+                    if showAskQuickCard {
+                        AskSearchCard(prompt: c.query.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                            let q = c.query.trimmingCharacters(in: .whitespacesAndNewlines)
+                            c.query = ""
+                            ask.startFromScreen(initialPrompt: q)
+                        }
+                        .modifier(StaggerIn(index: 2, on: c.contentVisible))
+                    }
+
+                    if c.sections.isEmpty && matchingFitPresets.isEmpty && !showAskQuickCard {
                         EmptyState(
                             query: c.query,
                             tab: c.tab,
@@ -509,6 +524,7 @@ struct PanelView: View {
         switch r {
         case .window(let w):
             Button("Switch to Window") { c.perform(.activate, r.id) }
+            if settings.askEnabled { Button("Ask Hold about this Window…") { c.perform(.ask, r.id) } }
             Button("Preview") { c.togglePreview(r.id) }
             Button("Copy Title") { c.perform(.copy, r.id) }
             Divider()
@@ -517,6 +533,7 @@ struct PanelView: View {
         case .clip(let item):
             Button("Paste") { c.perform(.activate, r.id) }
             Button("Copy") { c.perform(.copy, r.id) }
+            if settings.askEnabled { Button("Ask Hold about this…") { c.perform(.ask, r.id) } }
             Button("Preview") { c.togglePreview(r.id) }
             Button(item.pinned ? "Unpin" : "Pin") { c.perform(.pin, r.id) }
             if item.kind == .file || item.kind == .image {
@@ -534,6 +551,7 @@ struct PanelView: View {
             Button("Delete Session", role: .destructive) { c.perform(.remove, r.id) }
         case .file:
             Button("Open") { c.perform(.activate, r.id) }
+            if settings.askEnabled { Button("Ask Hold about this File…") { c.perform(.ask, r.id) } }
             if settings.fitEnabled { Button("Fit to App Limit…") { c.perform(.fit, r.id) } }
             Button("Preview") { c.togglePreview(r.id) }
             Button("Copy") { c.perform(.copy, r.id) }
@@ -549,6 +567,63 @@ struct PanelView: View {
         case .image: return clipboard.imageURL(for: item).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
         case .file: return clipboard.fileURLs(for: item).first.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
         }
+    }
+}
+
+/// Sleek 1-click "Ask Hold" card shown in global search when the user types a question.
+private struct AskSearchCard: View {
+    let prompt: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 13) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(Theme.accentGradient)
+                        .shadow(color: Theme.accent.opacity(hover ? 0.55 : 0.3), radius: 10, y: 2)
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .frame(width: 38, height: 38)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ask Hold about your screen")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Theme.label1)
+                    Text("\u{201C}\(prompt)\u{201D}")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.label2)
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                HStack(spacing: 5) {
+                    Text("Ask")
+                        .font(.system(size: 12, weight: .semibold))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 10.5, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 12).frame(height: 28)
+                .background(Capsule().fill(Theme.accentGradient))
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 64)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(hover ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Color.white.opacity(0.05)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Theme.accentTop.opacity(hover ? 0.55 : 0.28), lineWidth: 1.1)
+            )
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
     }
 }
 
@@ -726,6 +801,7 @@ private struct SectionPillButton: View {
 struct SearchField: View {
     @Binding var text: String
     let focusToken: Int
+    var autoFocus: Bool = true
     var placeholder: String = "Search windows, clipboard, files, or Fit apps…"
     var matchCount: Int? = nil
     @FocusState private var focused: Bool
@@ -784,8 +860,8 @@ struct SearchField: View {
         )
         .shadow(color: Theme.accent.opacity(text.isEmpty ? 0 : 0.25), radius: 14, y: 2)
         .animation(Theme.Motion.select, value: text.isEmpty)
-        .onChange(of: focusToken) { _, _ in focused = true }
-        .onAppear { focused = true }
+        .onChange(of: focusToken) { _, _ in if autoFocus { focused = true } }
+        .onAppear { if autoFocus { focused = true } }
     }
 }
 
@@ -794,6 +870,7 @@ struct TabBar: View {
     @Binding var clipFilter: ClipFilter
     let counts: [PanelTab: Int]
     var fitEnabled: Bool = true
+    var askEnabled: Bool = true
     var isSearching: Bool = false
     let onSelectTab: (PanelTab) -> Void
 
@@ -801,7 +878,11 @@ struct TabBar: View {
     @State private var hoveredTab: PanelTab?
 
     private var visibleTabs: [PanelTab] {
-        fitEnabled ? PanelTab.allCases : PanelTab.allCases.filter { $0 != .fit }
+        PanelTab.allCases.filter { t in
+            if t == .fit && !fitEnabled { return false }
+            if t == .ask && !askEnabled { return false }
+            return true
+        }
     }
 
     private func symbol(_ t: PanelTab) -> String {
@@ -810,6 +891,7 @@ struct TabBar: View {
         case .clipboard: return "doc.on.clipboard"
         case .files: return "folder"
         case .fit: return "arrow.down.right.and.arrow.up.left"
+        case .ask: return "sparkles"
         }
     }
 
@@ -1133,6 +1215,7 @@ struct EmptyState: View {
         case .clipboard: return "doc.on.clipboard"
         case .windows: return "square.grid.2x2"
         case .fit: return "arrow.down.right.and.arrow.up.left"
+        case .ask: return "sparkles"
         }
     }
 
@@ -1144,6 +1227,7 @@ struct EmptyState: View {
         case .clipboard: return "Copy anything. Hold keeps it."
         case .windows: return "No windows open"
         case .fit: return "Drop any file to Fit"
+        case .ask: return "Ask anything on your screen"
         }
     }
 
@@ -1155,6 +1239,7 @@ struct EmptyState: View {
         case .clipboard: return "Copy a few things in a row and Hold lines them up for ⌘V."
         case .windows: return "Open an app and its live card appears right here."
         case .fit: return "Pick an app limit and Hold shrinks it on-device."
+        case .ask: return "Press ⌥⌘A from any app to ask about what you see."
         }
     }
 }

@@ -10,6 +10,7 @@ struct SettingsView: View {
 
     private enum Tab: String, CaseIterable, Identifiable {
         case general = "General"
+        case ask = "Ask"
         case clipboard = "Clipboard"
         case permissions = "Permissions"
 
@@ -17,6 +18,7 @@ struct SettingsView: View {
         var symbol: String {
             switch self {
             case .general: return "gearshape.fill"
+            case .ask: return "sparkles"
             case .clipboard: return "doc.on.clipboard.fill"
             case .permissions: return "lock.shield.fill"
             }
@@ -27,6 +29,8 @@ struct SettingsView: View {
     @State private var showClearConfirmation = false
     @State private var hasAccessibility = Permissions.hasAccessibility
     @State private var hasScreenRecording = Permissions.hasScreenRecording
+    @State private var ollamaModels: [String] = []
+    @State private var checkingOllama = false
     @Namespace private var tabNS
 
     private static let logger = Logger(subsystem: "app.hold.Hold", category: "Settings")
@@ -55,6 +59,7 @@ struct SettingsView: View {
                     Group {
                         switch tab {
                         case .general: generalTab
+                        case .ask: askTab
                         case .clipboard: clipboardTab
                         case .permissions: permissionsTab
                         }
@@ -216,6 +221,185 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Ask Tab
+
+    private var askTab: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            sectionTitle("ASK YOUR SCREEN")
+            VStack(spacing: 0) {
+                toggleRow(
+                    title: "Enable Ask Your Screen",
+                    detail: "Press \(settings.trigger.label)A from any app — or open the Ask tab — to ask about what\u{2019}s on screen.",
+                    isOn: $settings.askEnabled
+                )
+            }
+            .background(settingsCardBackground)
+
+            if settings.askEnabled {
+                sectionTitle("AI ENGINE")
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Choose how Hold answers questions. Hold Cloud works out of the box with no API key.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.label2)
+
+                    HStack(spacing: 10) {
+                        ForEach(AskBackendMode.allCases) { mode in
+                            let selected = settings.askBackendMode == mode
+                            Button {
+                                Feel.tick()
+                                withAnimation(Theme.Motion.select) { settings.askBackendMode = mode }
+                                if mode == .localOllama { refreshOllama() }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 7) {
+                                        Image(systemName: mode == .cloud ? "sparkles" : "desktopcomputer")
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(selected ? Theme.accentTop : Theme.label2)
+                                        Text(mode.title)
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(selected ? Theme.label1 : Theme.label2)
+                                        Spacer(minLength: 0)
+                                        if selected {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 14))
+                                                .foregroundStyle(Theme.accentTop)
+                                        }
+                                    }
+                                    Text(mode.subtitle)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(Theme.label3)
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(13)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Theme.cardGradient))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .strokeBorder(selected ? Theme.accent : Color.white.opacity(0.08), lineWidth: selected ? 1.5 : 1)
+                                )
+                            }
+                            .buttonStyle(PressableStyle())
+                        }
+                    }
+                }
+                .padding(16)
+                .background(settingsCardBackground)
+
+                if settings.askBackendMode == .localOllama {
+                    sectionTitle("LOCAL OLLAMA")
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            HStack(spacing: 7) {
+                                Circle()
+                                    .fill(ollamaModels.isEmpty ? Theme.warning : Theme.success)
+                                    .frame(width: 7, height: 7)
+                                Text(checkingOllama
+                                     ? "Checking Ollama…"
+                                     : (ollamaModels.isEmpty ? "Ollama not detected" : "Connected · \(ollamaModels.count) model\(ollamaModels.count == 1 ? "" : "s")"))
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(Theme.label1)
+                            }
+                            Spacer()
+                            Button {
+                                Feel.soft()
+                                refreshOllama()
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "arrow.clockwise").font(.system(size: 10.5, weight: .bold))
+                                    Text("Refresh").font(.system(size: 11.5, weight: .semibold))
+                                }
+                                .foregroundStyle(Theme.label1)
+                                .padding(.horizontal, 10).frame(height: 25)
+                                .background(Capsule().fill(Theme.cardGradient))
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+                            }
+                            .buttonStyle(PressableStyle())
+                        }
+
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Server URL")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(Theme.label3)
+                            TextField(AskPrompts.defaultOllamaURL, text: $settings.askOllamaURL)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12.5, design: .monospaced))
+                                .foregroundStyle(Theme.label1)
+                                .padding(.horizontal, 11).frame(height: 32)
+                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06)))
+                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.8))
+                        }
+
+                        if !ollamaModels.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Model (leave Auto to prefer vision models)")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Theme.label3)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 6) {
+                                        ollamaModelPill(title: "Auto", value: "")
+                                        ForEach(ollamaModels, id: \.self) { name in
+                                            ollamaModelPill(title: name, value: name)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Run `ollama pull qwen2.5vl:7b` in Terminal so Hold can read screenshots completely offline.")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(Theme.label3)
+                        }
+                    }
+                    .padding(16)
+                    .background(settingsCardBackground)
+                    .onAppear { refreshOllama() }
+                }
+
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "lock.shield.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.success)
+                        .padding(.top, 1)
+                    Text("Hold never records in the background. A frame is only captured the moment you trigger Ask, and excluded apps like 1Password are always skipped.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.label2)
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private func ollamaModelPill(title: String, value: String) -> some View {
+        let active = settings.askOllamaModel == value
+        return Button {
+            Feel.soft()
+            settings.askOllamaModel = value
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(active ? .white : Theme.label2)
+                .padding(.horizontal, 10).frame(height: 26)
+                .background(Capsule().fill(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.06))))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(active ? 0.25 : 0.08), lineWidth: 0.75))
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private func refreshOllama() {
+        checkingOllama = true
+        let url = settings.askOllamaURL
+        Task {
+            let models = await AskService.fetchOllamaModels(baseURL: url)
+            await MainActor.run {
+                ollamaModels = models
+                checkingOllama = false
+            }
+        }
+    }
+
     // MARK: - Clipboard Tab
 
     private var clipboardTab: some View {
@@ -372,7 +556,7 @@ struct SettingsView: View {
                 cardDivider
                 permissionRow(
                     title: "Screen Recording",
-                    detail: "Live window previews, Grab OCR, and window session snapshots.",
+                    detail: "Live window previews, Grab OCR, Ask Your Screen, and window session snapshots.",
                     granted: hasScreenRecording
                 ) {
                     Permissions.openScreenRecordingSettings()
@@ -433,7 +617,7 @@ struct SettingsView: View {
                 Image(systemName: "checkmark.shield.fill")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.success)
-                Text("Hold runs 100% on your Mac. Nothing you copy or grab ever leaves your device.")
+                Text("Clipboard, Grab, and Fit run 100% on your Mac. Ask only sends a frame when you explicitly ask a question (or stays offline in Local mode).")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.label2)
             }

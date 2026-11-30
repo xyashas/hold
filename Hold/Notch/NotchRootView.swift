@@ -6,6 +6,7 @@ import SwiftUI
 struct NotchRootView: View {
     @ObservedObject var c: NotchController
     @EnvironmentObject var fit: FitController
+    @EnvironmentObject var ask: AskController
     @State private var rimFlash = false
 
     var body: some View {
@@ -41,6 +42,9 @@ struct NotchRootView: View {
             if c.tab == .fit {
                 if case .done = fit.state { return Theme.success }
                 if case .tooLarge = fit.state { return Theme.warning }
+            }
+            if c.tab == .ask && ask.isStreaming {
+                return Theme.accentTop
             }
             return Theme.accent
         case .collapsed:

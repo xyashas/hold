@@ -9,6 +9,8 @@ import SwiftUI
     private var gesture: HoldGesture!
     /// ⌥⌘G (or the chosen trigger keys + G) from anywhere: Grab.
     private var grabKey: GlobalHotKey?
+    /// ⌥⌘A (or the chosen trigger keys + A) from anywhere: Ask Your Screen.
+    private var askKey: GlobalHotKey?
     private var axTimer: Timer?
     private var settingsWindow: NSWindow?
     private var onboardingWindow: NSWindow?
@@ -44,8 +46,16 @@ import SwiftUI
                 self.app.grab.start()
             }
         }
+        askKey = GlobalHotKey(id: 2, keyCode: kVK_ANSI_A, modifiers: app.settings.trigger.flags) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.onboardingWindow?.isVisible != true, self.app.settings.askEnabled else { return }
+                self.gesture.interrupt()
+                self.app.ask.startFromScreen()
+            }
+        }
         app.settings.$trigger.sink { [weak self] t in
             self?.grabKey?.register(keyCode: kVK_ANSI_G, modifiers: t.flags)
+            self?.askKey?.register(keyCode: kVK_ANSI_A, modifiers: t.flags)
         }.store(in: &bag)
 
         status = StatusItemController(app: app, delegate: self)

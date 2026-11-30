@@ -30,7 +30,7 @@ struct ToastInfo: Equatable {
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
-enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit, fit }
+enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit, fit, ask }
 
 /// Owns the notch surface: which state it's in, the animated shape values, the panel's
 /// search/selection state, and the keyboard and mouse handling around it.
@@ -105,6 +105,12 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             }
             return []
         }
+        if tab == .ask && query.isEmpty {
+            if app.ask.latestAssistantText != nil {
+                return [("⌘↩", "Paste"), ("⌘C", "Copy")]
+            }
+            return []
+        }
         var h: [(String, String)] = []
         switch selectedResult {
         case .window?: h.append(("↩", "Switch"))
@@ -135,6 +141,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     private var holdActive = false
     private var movedDuringHold = false
     private var previousApp: NSRunningApplication?
+    var lastExternalApp: NSRunningApplication? { previousApp }
     private var primed = false
     /// In-flight lock preventing overlapping save/restore session animations from competing.
     private var isSessionTransitionInFlight = false
@@ -155,6 +162,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             .environmentObject(app.shelf)
             .environmentObject(app.collect)
             .environmentObject(app.fit)
+            .environmentObject(app.ask)
             .environmentObject(app.settings)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
@@ -201,7 +209,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
                     app.windows.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.fit.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
+                    app.fit.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                    app.ask.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
             pub.receive(on: RunLoop.main).sink { [weak self] in
                 guard let self, self.mode == .open else { return }
                 self.objectWillChange.send()
@@ -289,6 +298,34 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             previewing = false
             withAnimation(Theme.Motion.select) { tab = .fit }
         }
+    }
+
+    /// Opens the notch panel directly onto the Ask Your Screen tab (preserving the captured context).
+    func openAsk() {
+        toastTask?.cancel()
+        dragExitTask?.cancel()
+        placeHotZone()
+        if mode != .open {
+            if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+                previousApp = front
+            }
+            query = ""
+            tab = .ask
+            selection = 0
+            previewing = false
+            firingID = nil
+            copiedID = nil
+            rebuild()
+            sound("Pop")
+            Feel.tick()
+            Task { await app.windows.refresh() }
+            go(.open)
+        } else {
+            query = ""
+            previewing = false
+            withAnimation(Theme.Motion.select) { tab = .ask }
+        }
+        after(0.18) { [weak self] in self?.app.ask.focusComposer() }
     }
 
     func showCopied(_ item: ClipItem) {
@@ -442,11 +479,23 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case "↩": light("↩"); activateSelection()
         case "⌘C":
             light("⌘C")
-            if tab == .fit { app.fit.copyOutputToClipboard() } else { copySelection() }
+            if tab == .fit {
+                app.fit.copyOutputToClipboard()
+            } else if tab == .ask, let answer = app.ask.latestAssistantText {
+                app.ask.copyText(answer)
+            } else {
+                copySelection()
+            }
         case "⌘P": light("⌘P"); pinSelection()
         case "⌘W": closeSelectedWindow()
         case "⌘↩":
-            if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
+            if tab == .ask, let answer = app.ask.latestAssistantText {
+                light("⌘↩")
+                app.ask.pasteIntoPreviousApp(answer)
+            } else if let a = actions(for: selectedResult).first {
+                light("⌘↩")
+                run(a)
+            }
         case "space": togglePreview()
         case "⌘G": light("⌘G"); app.grab.start()
         case "esc":
@@ -527,6 +576,17 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case .close: closeSelectedWindow()
         case .quit: quitSelectedApp()
         case .fit: fitSelection()
+        case .ask: askSelection()
+        }
+    }
+
+    private func askSelection() {
+        guard app.settings.askEnabled, let r = selected else { return }
+        switch r {
+        case .window(let w): app.ask.askAbout(window: w)
+        case .clip(let c): app.ask.askAbout(clip: c)
+        case .file(let f): app.ask.askAbout(file: f)
+        case .session: app.ask.startFromScreen()
         }
     }
 
@@ -971,12 +1031,15 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     private func handleKey(_ e: NSEvent) -> Bool {
         guard mode == .open, e.window === panel || holdActive else { return false }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
-        let isFitHome = (tab == .fit && query.isEmpty)
+        let isCustomStage = (tab == .fit || tab == .ask) && query.isEmpty
+        let isAskHome = (tab == .ask && query.isEmpty)
         switch e.keyCode {
         case 53:                                              // esc
             light("esc")
             if !query.isEmpty {
                 query = ""
+            } else if isAskHome && app.ask.isStreaming {
+                app.ask.stopStreaming()
             } else if tab == .fit && app.fit.showingMoreApps {
                 withAnimation(Theme.Motion.select) { app.fit.showingMoreApps = false }
             } else if previewing {
@@ -985,20 +1048,27 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
                 dismiss()
             }
             return true
-        case 49 where !isFitHome && query.isEmpty && f.isEmpty && selectedResult != nil: // space
+        case 49 where !isCustomStage && query.isEmpty && f.isEmpty && selectedResult != nil: // space
             light("space")
             previewing.toggle(); return true
-        case 125 where !isFitHome: light("←↑↓→"); moveSpatial(.down); return true  // ↓
-        case 126 where !isFitHome: light("←↑↓→"); moveSpatial(.up); return true    // ↑
+        case 125 where !isCustomStage: light("←↑↓→"); moveSpatial(.down); return true  // ↓
+        case 126 where !isCustomStage: light("←↑↓→"); moveSpatial(.up); return true    // ↑
         // ←/→ only while the search box is empty (or keys are held), so they still move the text cursor.
-        case 124 where !isFitHome && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.right); return true
-        case 123 where !isFitHome && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.left); return true
-        case 48 where !isFitHome: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
-        case 36 where !isFitHome && f == .command, 76 where !isFitHome && f == .command:     // ⌘↩: the first smart action
+        case 124 where !isCustomStage && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.right); return true
+        case 123 where !isCustomStage && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.left); return true
+        case 48 where !isCustomStage: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
+        case 36 where isAskHome && f == .command, 76 where isAskHome && f == .command: // ⌘↩ in Ask: paste latest answer
+            if let answer = app.ask.latestAssistantText {
+                light("⌘↩")
+                app.ask.pasteIntoPreviousApp(answer)
+                return true
+            }
+            return false
+        case 36 where !isCustomStage && f == .command, 76 where !isCustomStage && f == .command:     // ⌘↩: the first smart action
             if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
             return true
-        case 36 where !isFitHome, 76 where !isFitHome: light("↩"); activateSelection(); return true // return
-        case 51 where !isFitHome && f == .command: removeSelection(); return true // ⌘⌫
+        case 36 where !isCustomStage, 76 where !isCustomStage: light("↩"); activateSelection(); return true // return
+        case 51 where !isCustomStage && f == .command: removeSelection(); return true // ⌘⌫
         default: break
         }
         // G while holding the trigger keys, or ⌘G: grab text from the screen.
@@ -1017,11 +1087,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case "2": withAnimation(Theme.Motion.select) { tab = .clipboard }
         case "3": withAnimation(Theme.Motion.select) { tab = .files }
         case "4": if app.settings.fitEnabled { withAnimation(Theme.Motion.select) { tab = .fit } }
+        case "5": if app.settings.askEnabled { withAnimation(Theme.Motion.select) { tab = .ask } }
         case "c":
             if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
             light("⌘C")
             if tab == .fit && query.isEmpty {
                 app.fit.copyOutputToClipboard()
+            } else if isAskHome, let answer = app.ask.latestAssistantText {
+                app.ask.copyText(answer)
             } else {
                 copySelection()
             }
@@ -1179,8 +1252,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
 
         schedule(hadContent ? 0.08 : 0) { [self] in
             shown = new
-            // Focus the search field right away so the first keystroke is never lost.
-            if new == .open { focusToken += 1 }
+            // Focus the search field right away (unless opening directly onto Ask, which focuses its composer).
+            if new == .open && tab != .ask { focusToken += 1 }
             let anim = closing ? Theme.Motion.close : Theme.Motion.open
             withAnimation(anim) {
                 bodyWidth = size.width

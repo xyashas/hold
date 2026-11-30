@@ -49,6 +49,7 @@ targets:
       - path: HoldTests
       - path: Hold/Features/Search/FuzzyMatch.swift
       - path: Hold/Features/Fit/FitPresets.swift
+      - path: Hold/Features/Ask/AskModels.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.hold.HoldTests

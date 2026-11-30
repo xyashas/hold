@@ -27,6 +27,9 @@ import AppKit
         menu.removeAllItems()
         let trigger = app.settings.trigger.label
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
+        if app.settings.askEnabled {
+            add(menu, "Ask Your Screen   (\(trigger)A)", #selector(askScreen))
+        }
         add(menu, "Grab Text from Screen   (\(trigger)G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
         if app.settings.fitEnabled {
@@ -51,6 +54,10 @@ import AppKit
     @objc private func openHold() {
         // Let the menu finish closing first so the panel can take focus.
         after(0.15) { [weak self] in self?.app.notch.open() }
+    }
+
+    @objc private func askScreen() {
+        after(0.2) { [weak self] in self?.app.ask.startFromScreen() }
     }
 
     @objc private func toggleCollect() { app.collect.toggle() }
