@@ -11,7 +11,7 @@ export const config = {
   runtime: "edge",
 };
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.8-flash";
 const MAX_IMAGE_BASE64_CHARS = 4_500_000; // ~3.3 MB JPEG cap
 const MAX_PROMPT_CHARS = 8_000;
 const MAX_CONTEXT_CHARS = 12_000;

@@ -94,7 +94,12 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         fitLastPresetID = d.string(forKey: "fitLastPresetID") ?? "discord"
         askEnabled = d.object(forKey: "askEnabled") as? Bool ?? true
         askBackendMode = AskBackendMode(rawValue: d.string(forKey: "askBackendMode") ?? "") ?? .cloud
-        askEndpointURL = d.string(forKey: "askEndpointURL") ?? AskPrompts.defaultEndpoint
+        let savedEndpoint = d.string(forKey: "askEndpointURL")
+        if savedEndpoint == nil || savedEndpoint == "https://holdformac.vercel.app/api/ask" {
+            askEndpointURL = AskPrompts.defaultEndpoint
+        } else {
+            askEndpointURL = savedEndpoint ?? AskPrompts.defaultEndpoint
+        }
         askOllamaURL = d.string(forKey: "askOllamaURL") ?? AskPrompts.defaultOllamaURL
         askOllamaModel = d.string(forKey: "askOllamaModel") ?? ""
         launchAtLogin = SMAppService.mainApp.status == .enabled

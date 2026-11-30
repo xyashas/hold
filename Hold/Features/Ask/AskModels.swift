@@ -125,7 +125,7 @@ struct AskQuickAction: Identifiable, Equatable, Sendable {
 
 /// Pure, app-aware prompt suggestions and privacy checks.
 enum AskPrompts {
-    static let defaultEndpoint = "https://holdformac.vercel.app/api/ask"
+    static let defaultEndpoint = "https://hold-vercel-ask.vercel.app/api/ask"
     static let defaultOllamaURL = "http://127.0.0.1:11434"
 
     static let systemPrompt = """
