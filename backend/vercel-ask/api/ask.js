@@ -11,7 +11,12 @@ export const config = {
   runtime: "edge",
 };
 
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const FALLBACK_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+];
 const MAX_IMAGE_BASE64_CHARS = 4_500_000; // ~3.3 MB JPEG cap
 const MAX_PROMPT_CHARS = 8_000;
 const MAX_CONTEXT_CHARS = 12_000;
@@ -153,32 +158,54 @@ export default async function handler(req) {
   }
   contents.push({ role: "user", parts: currentParts });
 
-  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
-  const geminiURL = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const modelsToTry = process.env.GEMINI_MODEL
+    ? [process.env.GEMINI_MODEL, ...FALLBACK_MODELS.filter((m) => m !== process.env.GEMINI_MODEL)]
+    : FALLBACK_MODELS;
 
-  const upstream = await fetch(geminiURL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 1500,
-      },
-    }),
+  const requestPayload = JSON.stringify({
+    system_instruction: { parts: [{ text: systemPrompt }] },
+    contents,
+    generationConfig: {
+      temperature: 0.35,
+      maxOutputTokens: 1500,
+    },
   });
 
-  if (!upstream.ok || !upstream.body) {
-    const errText = await upstream.text().catch(() => "");
-    const status = upstream.status === 429 ? 429 : 502;
+  let upstream = null;
+  let lastStatus = 502;
+  let lastErrText = "";
+
+  for (const model of modelsToTry) {
+    const geminiURL = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(geminiURL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: requestPayload,
+    });
+
+    if (res.ok && res.body) {
+      upstream = res;
+      break;
+    }
+
+    lastStatus = res.status;
+    lastErrText = await res.text().catch(() => "");
+    // Automatically fall over to the next Flash model on high demand (503) or model deprecation (404).
+    if (res.status !== 503 && res.status !== 404) {
+      break;
+    }
+  }
+
+  if (!upstream || !upstream.body) {
+    const status = lastStatus === 429 ? 429 : 502;
     return jsonError(
       status,
-      status === 429
+      status === 429 || lastStatus === 503
         ? "Hold Cloud is briefly busy. Please try again in a few seconds."
-        : `Upstream AI error (${upstream.status}). ${errText.slice(0, 180)}`
+        : `Upstream AI error (${lastStatus}). ${lastErrText.slice(0, 180)}`
     );
   }
 
