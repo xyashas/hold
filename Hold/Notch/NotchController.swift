@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-enum PeekKind: Equatable { case toast, tray, shelfDrop, fit }
+enum PeekKind: Equatable { case toast, tray, shelfDrop }
 enum NotchMode: Equatable { case collapsed, peek(PeekKind), open }
 
 enum ToastStyle: Equatable { case success, warning }
@@ -81,7 +81,6 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     @Published private(set) var isToastHovered = false
     @Published private(set) var dropMessage: String?
     @Published private(set) var dragHoverFit = false
-    @Published private(set) var fitPickerOpen = false
     @Published private(set) var hint: String?
     /// Space toggles a large preview of the selected item.
     @Published var previewing = false
@@ -92,6 +91,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
 
     /// Footer hints for whatever is selected right now.
     var footerHints: [(String, String)] {
+        if tab == .fit {
+            var h: [(String, String)] = []
+            if app.fit.outputURL != nil {
+                h.append(("⌘C", "Copy file"))
+            }
+            h.append(("⌘G", "Grab text"))
+            return h
+        }
         var h: [(String, String)] = [("←↑↓→", "Navigate")]
         switch selectedResult {
         case .window?: h += [("↩", "Switch"), ("⌘W", "Close")]
@@ -188,9 +195,11 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         for pub in [app.clipboard.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.windows.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
+                    app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+                    app.fit.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
             pub.receive(on: RunLoop.main).sink { [weak self] in
                 guard let self, self.mode == .open else { return }
+                self.objectWillChange.send()
                 self.rebuild()
             }.store(in: &bag)
         }
@@ -249,34 +258,30 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         }
     }
 
-    func showFit() {
+    /// Opens the notch panel directly onto the Fit screen (preserving the loaded file).
+    func openFit() {
         toastTask?.cancel()
         dragExitTask?.cancel()
-        fitPickerOpen = false
         placeHotZone()
-        if mode == .open { handBackFocus(activatePrevious: false) }
-        go(.peek(.fit))
-    }
-
-    func dismissFit() {
-        fitPickerOpen = false
-        guard mode == .peek(.fit) else { return }
-        go(app.collect.isActive ? .peek(.tray) : .collapsed)
-    }
-
-    func toggleFitPicker(_ open: Bool? = nil) {
-        let next = open ?? !fitPickerOpen
-        guard next != fitPickerOpen else { return }
-        fitPickerOpen = next
-        guard mode == .peek(.fit) else { return }
-        let size = targetSize(.peek(.fit))
-        layoutWindow(for: [.peek(.fit)])
-        if next {
-            panel.makeKeyAndOrderFront(nil)
-        }
-        withAnimation(Theme.Motion.open) {
-            bodyWidth = size.width
-            bodyHeight = size.height
+        if mode != .open {
+            if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() {
+                previousApp = front
+            }
+            query = ""
+            tab = .fit
+            selection = 0
+            previewing = false
+            firingID = nil
+            copiedID = nil
+            rebuild()
+            sound("Pop")
+            Feel.tick()
+            Task { await app.windows.refresh() }
+            go(.open)
+        } else {
+            query = ""
+            previewing = false
+            withAnimation(Theme.Motion.select) { tab = .fit }
         }
     }
 
@@ -412,7 +417,9 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     func triggerHint(_ key: String) {
         switch key {
         case "↩": light("↩"); activateSelection()
-        case "⌘C": light("⌘C"); copySelection()
+        case "⌘C":
+            light("⌘C")
+            if tab == .fit { app.fit.copyOutputToClipboard() } else { copySelection() }
         case "⌘P": light("⌘P"); pinSelection()
         case "⌘W": closeSelectedWindow()
         case "⌘↩":
@@ -912,31 +919,35 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
 
     /// Returns true when the key was handled and should not reach the search field.
     private func handleKey(_ e: NSEvent) -> Bool {
-        if mode == .peek(.fit), e.keyCode == 53 {
-            if fitPickerOpen { toggleFitPicker(false) } else { app.fit.dismiss() }
-            return true
-        }
         guard mode == .open, e.window === panel || holdActive else { return false }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
         switch e.keyCode {
         case 53:                                              // esc
             light("esc")
-            if previewing { previewing = false } else { dismiss() }
+            if tab == .fit && !query.isEmpty {
+                query = ""
+            } else if tab == .fit && app.fit.showingMoreApps {
+                withAnimation(Theme.Motion.select) { app.fit.showingMoreApps = false }
+            } else if previewing {
+                previewing = false
+            } else {
+                dismiss()
+            }
             return true
-        case 49 where query.isEmpty && f.isEmpty && selectedResult != nil: // space
+        case 49 where tab != .fit && query.isEmpty && f.isEmpty && selectedResult != nil: // space
             light("space")
             previewing.toggle(); return true
-        case 125: light("←↑↓→"); moveSpatial(.down); return true  // ↓
-        case 126: light("←↑↓→"); moveSpatial(.up); return true    // ↑
+        case 125 where tab != .fit: light("←↑↓→"); moveSpatial(.down); return true  // ↓
+        case 126 where tab != .fit: light("←↑↓→"); moveSpatial(.up); return true    // ↑
         // ←/→ only while the search box is empty (or keys are held), so they still move the text cursor.
-        case 124 where holdActive || query.isEmpty: light("←↑↓→"); moveSpatial(.right); return true
-        case 123 where holdActive || query.isEmpty: light("←↑↓→"); moveSpatial(.left); return true
-        case 48: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
-        case 36 where f == .command, 76 where f == .command:     // ⌘↩: the first smart action
+        case 124 where tab != .fit && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.right); return true
+        case 123 where tab != .fit && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.left); return true
+        case 48 where tab != .fit: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
+        case 36 where tab != .fit && f == .command, 76 where tab != .fit && f == .command:     // ⌘↩: the first smart action
             if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
             return true
-        case 36, 76: light("↩"); activateSelection(); return true // return
-        case 51 where f == .command: removeSelection(); return true // ⌘⌫
+        case 36 where tab != .fit, 76 where tab != .fit: light("↩"); activateSelection(); return true // return
+        case 51 where tab != .fit && f == .command: removeSelection(); return true // ⌘⌫
         default: break
         }
         // G while holding the trigger keys, or ⌘G: grab text from the screen.
@@ -955,10 +966,15 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case "2": withAnimation(Theme.Motion.select) { tab = .windows }
         case "3": withAnimation(Theme.Motion.select) { tab = .clipboard }
         case "4": withAnimation(Theme.Motion.select) { tab = .files }
+        case "5": if app.settings.fitEnabled { withAnimation(Theme.Motion.select) { tab = .fit } }
         case "c":
             if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
             light("⌘C")
-            copySelection()
+            if tab == .fit {
+                app.fit.copyOutputToClipboard()
+            } else {
+                copySelection()
+            }
         case "p": light("⌘P"); pinSelection()
         case "k": light("⌘K"); app.collect.toggle()
         case "s": saveSession(clear: false)
@@ -1064,8 +1080,6 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case .peek(.tray): return CGSize(width: max(n.width + 420, 640), height: n.height + 100)
         case .peek(.shelfDrop):
             return CGSize(width: max(n.width + (app.settings.fitEnabled ? 390 : 340), app.settings.fitEnabled ? 580 : 540), height: n.height + 114)
-        case .peek(.fit):
-            return CGSize(width: max(n.width + 448, 656), height: n.height + (fitPickerOpen ? 448 : 210))
         case .open:
             return CGSize(width: min(Theme.Notch.openWidth, sw * 0.9),
                           height: min(n.height + Theme.Notch.openHeight, sh * 0.82))

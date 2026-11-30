@@ -37,14 +37,13 @@ struct NotchRootView: View {
             return c.dropMessage != nil ? Theme.success : Theme.accent
         case .peek(.tray):
             return c.app.collect.remaining == 0 && !c.app.collect.tray.isEmpty ? Theme.success : Theme.accent
-        case .peek(.fit):
-            switch fit.state {
-            case .done: return Theme.success
-            case .tooLarge: return Theme.warning
-            case .failed: return Theme.danger
-            default: return Theme.accent
+        case .open:
+            if c.tab == .fit {
+                if case .done = fit.state { return Theme.success }
+                if case .tooLarge = fit.state { return Theme.warning }
             }
-        case .open, .collapsed:
+            return Theme.accent
+        case .collapsed:
             return Theme.accent
         }
     }
@@ -153,11 +152,8 @@ struct NotchRootView: View {
                 message: c.dropMessage,
                 notchHeight: c.geometry.notchSize.height,
                 fitEnabled: c.app.settings.fitEnabled,
-                hoverFit: c.dragHoverFit,
-                fitPreset: c.app.fit.activeDropPreset
+                hoverFit: c.dragHoverFit
             )
-        case .peek(.fit):
-            FitCardView(notchHeight: c.geometry.notchSize.height, c: c)
         case .collapsed: Color.clear
         }
     }

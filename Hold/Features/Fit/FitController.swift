@@ -2,18 +2,21 @@ import AppKit
 import Foundation
 import QuickLookThumbnailing
 
-/// Live state of an active Fit session in the notch.
+/// Live state of a file loaded into Hold's Fit screen.
 enum FitState: Equatable {
-    case idle
+    case empty
+    /// File is loaded and waiting for the user to pick an app limit.
+    case ready
     case working(phase: String)
     case done(outputURL: URL, finalBytes: Int64, note: String)
     case tooLarge(bestURL: URL?, bestBytes: Int64, message: String)
     case failed(String)
 }
 
-/// Orchestrates Fit inside the notch: auto-detects the active app's upload limit,
-/// runs `FitEngine` off the main thread with live animated byte progress, and exposes
-/// the result for instant drag-out, copy, or Shelf storage.
+/// Orchestrates Fit inside the notch panel: loads a file without auto-running, lets the user
+/// choose any app limit from the visual grid (or More apps / Custom MB), runs `FitEngine` off
+/// the main thread with animated circular ring + byte progress, and exposes the output for
+/// instant drag-out or copy.
 @MainActor final class FitController: ObservableObject {
     @Published private(set) var sourceURL: URL?
     @Published private(set) var fileName: String = ""
@@ -21,41 +24,18 @@ enum FitState: Equatable {
     @Published private(set) var originalBytes: Int64 = 0
     @Published private(set) var currentBytes: Int64 = 0
     @Published private(set) var progress: Double = 0
-    @Published private(set) var selectedPreset: FitPreset
-    /// Auto-detected preset matching the frontmost app / browser tab before Fit opened.
-    @Published private(set) var detectedPreset: FitPreset?
-    @Published private(set) var state: FitState = .idle
+    /// Currently chosen app preset (nil until the user picks one for the loaded file).
+    @Published private(set) var selectedPreset: FitPreset?
+    /// Frontmost app hint (highlighted subtly in the grid, never auto-run without user click).
+    @Published private(set) var suggestedPreset: FitPreset?
+    @Published var showingMoreApps: Bool = false
+    @Published private(set) var state: FitState = .empty
 
     unowned let app: AppState
     private var fitTask: Task<Void, Never>?
 
     init(app: AppState) {
         self.app = app
-        self.selectedPreset = FitPreset.byID(app.settings.fitLastPresetID) ?? FitPreset.defaultPreset
-    }
-
-    /// Best target limit to advertise on the notch drop zone right now.
-    var activeDropPreset: FitPreset {
-        if app.settings.fitAutoDetectApp, let auto = detectFrontmostPreset() {
-            return auto
-        }
-        return FitPreset.byID(app.settings.fitLastPresetID) ?? selectedPreset
-    }
-
-    /// Quick-chip presets displayed on the Fit card (kept tight & uncluttered; all 27 apps live in the popover).
-    var quickPresets: [FitPreset] {
-        var list: [FitPreset] = []
-        var seen = Set<String>()
-        func add(_ p: FitPreset) {
-            if seen.insert(p.id).inserted { list.append(p) }
-        }
-        if let det = detectedPreset { add(det) }
-        if !selectedPreset.id.hasPrefix("custom-") { add(selectedPreset) }
-        for p in FitPreset.all where p.isQuickDefault {
-            if list.count >= 5 { break }
-            add(p)
-        }
-        return Array(list.prefix(5))
     }
 
     /// URL currently ready to drag out or copy (fitted output, or best-effort copy).
@@ -72,20 +52,22 @@ enum FitState: Equatable {
         return false
     }
 
-    /// Opens the Fit card in the notch for `url` and immediately starts shrinking to the active preset.
+    /// Loads `url` into the Fit screen and waits for the user to choose an app limit.
+    /// Does NOT auto-compress to a random app unless `preferredPreset` is explicitly provided.
     func start(with url: URL, preferredPreset: FitPreset? = nil) {
+        load(url: url, preferredPreset: preferredPreset)
+        Feel.engage()
+        app.notch.openFit()
+    }
+
+    /// Loads a file into the Fit screen without forcing a mode change (e.g. dropped onto the Fit tab).
+    func load(url: URL, preferredPreset: FitPreset? = nil) {
         fitTask?.cancel()
+        fitTask = nil
 
-        let detected = app.settings.fitAutoDetectApp ? detectFrontmostPreset() : nil
-        detectedPreset = detected
-
-        if let preferredPreset {
-            selectedPreset = preferredPreset
-        } else if let detected {
-            selectedPreset = detected
-        } else {
-            selectedPreset = FitPreset.byID(app.settings.fitLastPresetID) ?? FitPreset.defaultPreset
-        }
+        suggestedPreset = app.settings.fitAutoDetectApp ? detectFrontmostPreset() : nil
+        selectedPreset = preferredPreset
+        showingMoreApps = false
 
         sourceURL = url
         fileName = url.lastPathComponent
@@ -94,44 +76,74 @@ enum FitState: Equatable {
         progress = 0
         thumbnail = NSWorkspace.shared.icon(forFile: url.path)
         loadThumbnail(for: url)
+        state = .ready
 
-        Feel.engage()
-        app.notch.showFit()
-        runFit()
+        if preferredPreset != nil {
+            runFit()
+        }
     }
 
-    /// Switches to a specific app preset and immediately re-fits from the untouched original file.
+    /// Picks a file using Finder's open sheet and loads it straight into Fit.
+    func pickFile() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Choose a file to Fit"
+        panel.prompt = "Select"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            start(with: url)
+        }
+    }
+
+    /// User clicked an app tile: starts fitting the loaded file to that app's exact limit.
     func selectPreset(_ preset: FitPreset) {
         Feel.tick()
         selectedPreset = preset
         if !preset.id.hasPrefix("custom-") {
             app.settings.fitLastPresetID = preset.id
         }
-        runFit()
+        if sourceURL != nil {
+            runFit()
+        }
     }
 
-    /// Applies a custom megabyte target and immediately re-fits from the original file.
+    /// Applies a custom megabyte target and starts fitting.
     func selectCustomLimit(mb: Double) {
         let preset = FitPreset.custom(mb: mb)
         Feel.tick()
         selectedPreset = preset
-        runFit()
+        if sourceURL != nil {
+            runFit()
+        }
     }
 
     func cancel() {
         fitTask?.cancel()
         fitTask = nil
-        if isWorking {
-            state = .failed("Cancelled")
+        if sourceURL != nil {
+            currentBytes = originalBytes
             progress = 0
+            selectedPreset = nil
+            state = .ready
+        } else {
+            state = .empty
         }
     }
 
-    func dismiss() {
+    func clearFile() {
         fitTask?.cancel()
         fitTask = nil
-        state = .idle
-        app.notch.dismissFit()
+        sourceURL = nil
+        fileName = ""
+        thumbnail = nil
+        originalBytes = 0
+        currentBytes = 0
+        progress = 0
+        selectedPreset = nil
+        showingMoreApps = false
+        state = .empty
     }
 
     func copyOutputToClipboard() {
@@ -151,16 +163,16 @@ enum FitState: Equatable {
     // MARK: - Running FitEngine
 
     private func runFit() {
-        guard let url = sourceURL else { return }
+        guard let url = sourceURL, let preset = selectedPreset else { return }
         fitTask?.cancel()
 
-        let targetBytes = selectedPreset.limitBytes
-        let limitLabel = selectedPreset.shortLimit
+        let targetBytes = preset.limitBytes
+        let limitLabel = preset.shortLimit
         let orig = FitEngine.fileSize(of: url)
         originalBytes = orig
         currentBytes = orig
-        progress = 0.04
-        state = .working(phase: "Starting\u{2026}")
+        progress = 0.08
+        state = .working(phase: "Fitting for \(preset.name)\u{2026}")
 
         fitTask = Task { [weak self] in
             guard let self else { return }
@@ -233,7 +245,7 @@ enum FitState: Equatable {
     private func loadThumbnail(for url: URL) {
         let request = QLThumbnailGenerator.Request(
             fileAt: url,
-            size: CGSize(width: 128, height: 128),
+            size: CGSize(width: 240, height: 240),
             scale: NSScreen.main?.backingScaleFactor ?? 2,
             representationTypes: .thumbnail
         )

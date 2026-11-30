@@ -580,7 +580,6 @@ struct ShelfDropView: View {
     let notchHeight: CGFloat
     var fitEnabled: Bool = true
     var hoverFit: Bool = false
-    var fitPreset: FitPreset = .defaultPreset
     @State private var bounce = false
     @State private var ripple = false
 
@@ -600,10 +599,10 @@ struct ShelfDropView: View {
                     )
                     dropBay(
                         active: hoverFit,
-                        accent: Color(hex: fitPreset.accentHex),
+                        accent: Theme.selection,
                         symbol: "arrow.down.right.and.arrow.up.left",
                         title: "Drop to Fit",
-                        subtitle: "\(fitPreset.name) · \(fitPreset.shortLimit)"
+                        subtitle: "Choose an app limit"
                     )
                 }
             }

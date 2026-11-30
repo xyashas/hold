@@ -28,12 +28,14 @@ struct FitPreset: Identifiable, Hashable, Codable, Sendable {
     let limitMB: Double
     let symbol: String
     let accentHex: UInt32
+    /// Whether the icon glyph inside the colored square badge should be dark (e.g. Notion white badge).
+    var darkGlyph: Bool = false
     let subtitle: String
     /// macOS bundle identifiers used to auto-detect this app when frontmost.
     let bundleIDs: [String]
     /// Keywords matched against browser window titles when using web apps.
     let titleHints: [String]
-    /// Whether this preset appears in the default quick-chip strip.
+    /// Whether this preset appears in the primary 2-column grid before "More apps".
     let isQuickDefault: Bool
 
     var limitBytes: Int64 {
@@ -50,177 +52,197 @@ struct FitPreset: Identifiable, Hashable, Codable, Sendable {
 
     static func custom(mb: Double) -> FitPreset {
         let clamped = max(0.5, min(mb, 4096))
+        let label = clamped.truncatingRemainder(dividingBy: 1) == 0 ? "\(Int(clamped)) MB" : String(format: "%.1f MB", clamped)
         return FitPreset(
             id: "custom-\(clamped)",
-            name: "Custom",
+            name: "Custom · \(label)",
             category: .work,
             limitMB: clamped,
             symbol: "slider.horizontal.3",
             accentHex: 0x7C6CFF,
-            subtitle: "Custom target size",
+            subtitle: "Under \(label)",
             bundleIDs: [],
             titleHints: [],
             isQuickDefault: false
         )
     }
 
+    /// The 7 flagship app tiles shown on the main Fit screen alongside the "More" tile.
+    static let featuredIDs: [String] = [
+        "gmail", "slack",
+        "discord", "whatsapp",
+        "imessage", "x",
+        "notion"
+    ]
+
+    static var featured: [FitPreset] {
+        featuredIDs.compactMap { byID($0) }
+    }
+
+    static var morePresets: [FitPreset] {
+        let featuredSet = Set(featuredIDs)
+        return all.filter { !featuredSet.contains($0.id) }
+    }
+
     /// Comprehensive catalog of 27 popular apps and services with their real attachment/upload limits.
     static let all: [FitPreset] = [
-        // MARK: Messaging
+        // MARK: Flagship 7 + Messaging
+        FitPreset(
+            id: "gmail", name: "Gmail", category: .email, limitMB: 25,
+            symbol: "envelope.fill", accentHex: 0xF1554C, subtitle: "Under 25 MB",
+            bundleIDs: ["com.mimestream.Mimestream"],
+            titleHints: ["gmail", "mail.google.com"], isQuickDefault: true
+        ),
+        FitPreset(
+            id: "slack", name: "Slack", category: .work, limitMB: 1000,
+            symbol: "number", accentHex: 0x9B51E0, subtitle: "Plays inline · 1 GB",
+            bundleIDs: ["com.tinyspeck.slackmacgap"],
+            titleHints: ["slack"], isQuickDefault: true
+        ),
         FitPreset(
             id: "discord", name: "Discord", category: .messaging, limitMB: 10,
-            symbol: "headphones", accentHex: 0x5865F2, subtitle: "Free upload limit",
+            symbol: "bubble.left.and.bubble.right.fill", accentHex: 0x5865F2, subtitle: "Under 10 MB",
             bundleIDs: ["com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary"],
             titleHints: ["discord"], isQuickDefault: true
         ),
         FitPreset(
-            id: "discord-nitro", name: "Discord Nitro", category: .messaging, limitMB: 50,
-            symbol: "sparkles", accentHex: 0x7984F5, subtitle: "Nitro Basic upload limit",
-            bundleIDs: [], titleHints: [], isQuickDefault: false
-        ),
-        FitPreset(
             id: "whatsapp", name: "WhatsApp", category: .messaging, limitMB: 100,
-            symbol: "phone.bubble.fill", accentHex: 0x25D366, subtitle: "Media & document limit",
+            symbol: "phone.fill", accentHex: 0x25D366, subtitle: "HD, tiny · 100 MB",
             bundleIDs: ["net.whatsapp.WhatsApp", "desktop.WhatsApp"],
             titleHints: ["whatsapp"], isQuickDefault: true
         ),
         FitPreset(
-            id: "imessage", name: "Messages", category: .messaging, limitMB: 100,
-            symbol: "message.fill", accentHex: 0x34C759, subtitle: "iMessage attachment",
-            bundleIDs: ["com.apple.MobileSMS"], titleHints: [], isQuickDefault: false
+            id: "imessage", name: "iMessage", category: .messaging, limitMB: 100,
+            symbol: "message.fill", accentHex: 0x34C759, subtitle: "Full quality · 100 MB",
+            bundleIDs: ["com.apple.MobileSMS"], titleHints: [], isQuickDefault: true
+        ),
+        FitPreset(
+            id: "x", name: "X", category: .social, limitMB: 5,
+            symbol: "xmark", accentHex: 0x2A2A32, subtitle: "1080p · Under 5 MB",
+            bundleIDs: [], titleHints: [" / x", "twitter"], isQuickDefault: true
+        ),
+        FitPreset(
+            id: "notion", name: "Notion", category: .work, limitMB: 5,
+            symbol: "doc.text.fill", accentHex: 0xF2F2F7, darkGlyph: true, subtitle: "Web-light · 5 MB",
+            bundleIDs: ["notion.id"],
+            titleHints: ["notion"], isQuickDefault: true
+        ),
+
+        // MARK: More Messaging
+        FitPreset(
+            id: "discord-nitro", name: "Discord Nitro", category: .messaging, limitMB: 50,
+            symbol: "sparkles", accentHex: 0x7984F5, subtitle: "Under 50 MB",
+            bundleIDs: [], titleHints: [], isQuickDefault: false
         ),
         FitPreset(
             id: "messenger", name: "Messenger", category: .messaging, limitMB: 25,
-            symbol: "bolt.horizontal.circle.fill", accentHex: 0x0084FF, subtitle: "Chat attachment limit",
+            symbol: "bolt.horizontal.circle.fill", accentHex: 0x0084FF, subtitle: "Under 25 MB",
             bundleIDs: ["com.facebook.archon", "com.facebook.archon.developerID"],
             titleHints: ["messenger"], isQuickDefault: false
         ),
         FitPreset(
             id: "signal", name: "Signal", category: .messaging, limitMB: 100,
-            symbol: "lock.bubble.fill", accentHex: 0x3A76F0, subtitle: "Attachment limit",
+            symbol: "lock.bubble.fill", accentHex: 0x3A76F0, subtitle: "Under 100 MB",
             bundleIDs: ["org.whispersystems.signal-desktop"], titleHints: [], isQuickDefault: false
         ),
         FitPreset(
             id: "teams", name: "Teams", category: .messaging, limitMB: 250,
-            symbol: "person.3.fill", accentHex: 0x6264A7, subtitle: "Chat file upload",
+            symbol: "person.3.fill", accentHex: 0x6264A7, subtitle: "Under 250 MB",
             bundleIDs: ["com.microsoft.teams2", "com.microsoft.teams"],
             titleHints: ["microsoft teams"], isQuickDefault: false
         ),
         FitPreset(
             id: "telegram", name: "Telegram", category: .messaging, limitMB: 2000,
-            symbol: "paperplane.fill", accentHex: 0x26A5E4, subtitle: "Standard file limit",
+            symbol: "paperplane.fill", accentHex: 0x26A5E4, subtitle: "Under 2 GB",
             bundleIDs: ["ru.keepcoder.Telegram", "org.telegram.desktop"],
             titleHints: ["telegram"], isQuickDefault: false
         ),
 
-        // MARK: Email
-        FitPreset(
-            id: "gmail", name: "Gmail", category: .email, limitMB: 25,
-            symbol: "envelope.fill", accentHex: 0xEA4335, subtitle: "Email attachment limit",
-            bundleIDs: ["com.mimestream.Mimestream"],
-            titleHints: ["gmail", "mail.google.com"], isQuickDefault: true
-        ),
+        // MARK: More Email
         FitPreset(
             id: "apple-mail", name: "Apple Mail", category: .email, limitMB: 20,
-            symbol: "envelope.open.fill", accentHex: 0x4DA3FF, subtitle: "Direct email attachment",
+            symbol: "envelope.open.fill", accentHex: 0x4DA3FF, subtitle: "Under 20 MB",
             bundleIDs: ["com.apple.mail"], titleHints: [], isQuickDefault: false
         ),
         FitPreset(
             id: "outlook", name: "Outlook", category: .email, limitMB: 20,
-            symbol: "tray.full.fill", accentHex: 0x0078D4, subtitle: "Standard attachment",
+            symbol: "tray.full.fill", accentHex: 0x0078D4, subtitle: "Under 20 MB",
             bundleIDs: ["com.microsoft.Outlook"],
             titleHints: ["outlook"], isQuickDefault: false
         ),
         FitPreset(
             id: "proton-mail", name: "Proton Mail", category: .email, limitMB: 25,
-            symbol: "shield.lefthalf.filled", accentHex: 0x6D4AFF, subtitle: "Encrypted attachment",
+            symbol: "shield.lefthalf.filled", accentHex: 0x6D4AFF, subtitle: "Under 25 MB",
             bundleIDs: ["ch.protonmail.desktop"],
             titleHints: ["proton mail"], isQuickDefault: false
         ),
         FitPreset(
             id: "spark", name: "Spark", category: .email, limitMB: 25,
-            symbol: "sparkle", accentHex: 0x4A90E2, subtitle: "Email attachment limit",
+            symbol: "sparkle", accentHex: 0x4A90E2, subtitle: "Under 25 MB",
             bundleIDs: ["com.readdle.SparkDesktop", "com.readdle.smartemail-Mac"],
             titleHints: [], isQuickDefault: false
         ),
         FitPreset(
             id: "yahoo-mail", name: "Yahoo Mail", category: .email, limitMB: 25,
-            symbol: "at", accentHex: 0x720E9E, subtitle: "Email attachment limit",
+            symbol: "at", accentHex: 0x720E9E, subtitle: "Under 25 MB",
             bundleIDs: [], titleHints: ["yahoo mail"], isQuickDefault: false
         ),
 
-        // MARK: Work & Dev
-        FitPreset(
-            id: "slack", name: "Slack", category: .work, limitMB: 1000,
-            symbol: "number", accentHex: 0xE01E5A, subtitle: "Channel upload limit",
-            bundleIDs: ["com.tinyspeck.slackmacgap"],
-            titleHints: ["slack"], isQuickDefault: true
-        ),
+        // MARK: More Work & Dev
         FitPreset(
             id: "github", name: "GitHub", category: .work, limitMB: 10,
-            symbol: "chevron.left.forwardslash.chevron.right", accentHex: 0xB6AAFF, subtitle: "Issues & PR attachments",
+            symbol: "chevron.left.forwardslash.chevron.right", accentHex: 0x3D3952, subtitle: "Issues & PRs · 10 MB",
             bundleIDs: ["com.github.GitHubClient"],
-            titleHints: ["github"], isQuickDefault: true
-        ),
-        FitPreset(
-            id: "notion", name: "Notion", category: .work, limitMB: 5,
-            symbol: "doc.text.fill", accentHex: 0xE5E5EA, subtitle: "Free plan upload limit",
-            bundleIDs: ["notion.id"],
-            titleHints: ["notion"], isQuickDefault: false
+            titleHints: ["github"], isQuickDefault: false
         ),
         FitPreset(
             id: "linear", name: "Linear", category: .work, limitMB: 10,
-            symbol: "circle.lefthalf.filled", accentHex: 0x5E6AD2, subtitle: "Issue attachment",
+            symbol: "circle.lefthalf.filled", accentHex: 0x5E6AD2, subtitle: "Under 10 MB",
             bundleIDs: ["com.linear"],
             titleHints: ["linear"], isQuickDefault: false
         ),
         FitPreset(
             id: "jira", name: "Jira", category: .work, limitMB: 10,
-            symbol: "checklist", accentHex: 0x2684FF, subtitle: "Default issue attachment",
+            symbol: "checklist", accentHex: 0x2684FF, subtitle: "Under 10 MB",
             bundleIDs: [], titleHints: ["jira"], isQuickDefault: false
         ),
         FitPreset(
             id: "trello", name: "Trello", category: .work, limitMB: 10,
-            symbol: "rectangle.split.3x1.fill", accentHex: 0x0079BF, subtitle: "Free card attachment",
+            symbol: "rectangle.split.3x1.fill", accentHex: 0x0079BF, subtitle: "Under 10 MB",
             bundleIDs: ["com.atlassian.trello"],
             titleHints: ["trello"], isQuickDefault: false
         ),
         FitPreset(
             id: "figma", name: "Figma", category: .work, limitMB: 100,
-            symbol: "paintbrush.pointed.fill", accentHex: 0xA259FF, subtitle: "Media import limit",
+            symbol: "paintbrush.pointed.fill", accentHex: 0xA259FF, subtitle: "Under 100 MB",
             bundleIDs: ["com.figma.Desktop"],
             titleHints: ["figma"], isQuickDefault: false
         ),
 
-        // MARK: Social & Web
-        FitPreset(
-            id: "x", name: "X / Twitter", category: .social, limitMB: 5,
-            symbol: "at.circle.fill", accentHex: 0xD0D0D8, subtitle: "Image upload limit",
-            bundleIDs: [], titleHints: [" / x", "twitter"], isQuickDefault: false
-        ),
+        // MARK: More Social & Web
         FitPreset(
             id: "instagram", name: "Instagram", category: .social, limitMB: 30,
-            symbol: "camera.fill", accentHex: 0xE1306C, subtitle: "Photo & story upload",
+            symbol: "camera.fill", accentHex: 0xE1306C, subtitle: "Under 30 MB",
             bundleIDs: [], titleHints: ["instagram"], isQuickDefault: false
         ),
         FitPreset(
             id: "linkedin", name: "LinkedIn", category: .social, limitMB: 100,
-            symbol: "person.crop.square.fill", accentHex: 0x0A66C2, subtitle: "PDF & media post limit",
+            symbol: "person.crop.square.fill", accentHex: 0x0A66C2, subtitle: "PDF & media · 100 MB",
             bundleIDs: [], titleHints: ["linkedin"], isQuickDefault: false
         ),
         FitPreset(
             id: "reddit", name: "Reddit", category: .social, limitMB: 20,
-            symbol: "bubble.middle.bottom.fill", accentHex: 0xFF4500, subtitle: "Image post limit",
+            symbol: "bubble.middle.bottom.fill", accentHex: 0xFF4500, subtitle: "Under 20 MB",
             bundleIDs: [], titleHints: ["reddit"], isQuickDefault: false
         ),
         FitPreset(
             id: "substack", name: "Substack", category: .social, limitMB: 10,
-            symbol: "newspaper.fill", accentHex: 0xFF6719, subtitle: "Newsletter media limit",
+            symbol: "newspaper.fill", accentHex: 0xFF6719, subtitle: "Under 10 MB",
             bundleIDs: [], titleHints: ["substack"], isQuickDefault: false
         ),
         FitPreset(
-            id: "web-form", name: "Web / Portal", category: .social, limitMB: 2,
-            symbol: "arrow.up.doc.fill", accentHex: 0xFF9BCF, subtitle: "Resumes & strict forms",
+            id: "web-form", name: "Upload", category: .social, limitMB: 2,
+            symbol: "arrow.up.square.fill", accentHex: 0x3B82F6, subtitle: "Form limit · 2 MB",
             bundleIDs: [], titleHints: [], isQuickDefault: false
         ),
     ]
@@ -230,7 +252,7 @@ struct FitPreset: Identifiable, Hashable, Codable, Sendable {
     }
 
     static var defaultPreset: FitPreset {
-        byID("discord") ?? all[0]
+        byID("gmail") ?? all[0]
     }
 }
 

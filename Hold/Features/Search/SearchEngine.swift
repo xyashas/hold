@@ -1,7 +1,7 @@
 import Foundation
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    case all = "All", windows = "Windows", clipboard = "Clipboard", files = "Files"
+    case all = "All", windows = "Windows", clipboard = "Clipboard", files = "Files", fit = "Fit"
     var id: String { rawValue }
 }
 

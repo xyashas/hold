@@ -18,7 +18,8 @@ struct PanelView: View {
                 text: $c.query,
                 focusToken: c.focusToken,
                 trigger: settings.trigger,
-                matchCount: c.query.isEmpty ? nil : c.flat.count
+                placeholder: c.tab == .fit ? "Search 27 apps or type a custom MB (e.g. 15)" : "Search windows, clipboard, sessions and files",
+                matchCount: (c.query.isEmpty || c.tab == .fit) ? nil : c.flat.count
             )
             .padding(.top, c.geometry.notchSize.height + 12)
             .modifier(StaggerIn(index: 0, on: c.contentVisible))
@@ -26,6 +27,7 @@ struct PanelView: View {
             TabBar(
                 tab: $c.tab,
                 counts: counts,
+                fitEnabled: settings.fitEnabled,
                 collecting: collect.isActive,
                 collectCount: collect.tray.count,
                 onCollect: { collect.toggle() },
@@ -36,16 +38,22 @@ struct PanelView: View {
             .modifier(StaggerIn(index: 1, on: c.contentVisible))
 
             ZStack {
-                results
-                    .id(c.tab)
-                    .transition(.asymmetric(
-                        insertion: .offset(x: c.tabForward ? 32 : -32).combined(with: .opacity),
-                        removal: .offset(x: c.tabForward ? -20 : 20).combined(with: .opacity)
-                    ))
-                    .opacity(c.previewing ? 0.22 : 1)
-                    .blur(radius: c.previewing ? 7 : 0)
-                    .scaleEffect(c.previewing ? 0.985 : 1)
-                    .allowsHitTesting(!c.previewing)
+                Group {
+                    if c.tab == .fit {
+                        FitScreenView(query: c.query, onClearQuery: { c.query = "" })
+                    } else {
+                        results
+                    }
+                }
+                .id(c.tab)
+                .transition(.asymmetric(
+                    insertion: .offset(x: c.tabForward ? 32 : -32).combined(with: .opacity),
+                    removal: .offset(x: c.tabForward ? -20 : 20).combined(with: .opacity)
+                ))
+                .opacity(c.previewing ? 0.22 : 1)
+                .blur(radius: c.previewing ? 7 : 0)
+                .scaleEffect(c.previewing ? 0.985 : 1)
+                .allowsHitTesting(!c.previewing)
 
                 if c.previewing, let r = c.selectedResult {
                     Color.black.opacity(0.001)
@@ -396,6 +404,7 @@ struct SearchField: View {
     @Binding var text: String
     let focusToken: Int
     let trigger: TriggerKeys
+    var placeholder: String = "Search windows, clipboard, sessions and files"
     var matchCount: Int? = nil
     @FocusState private var focused: Bool
     @State private var hoverClear = false
@@ -407,7 +416,7 @@ struct SearchField: View {
                 .foregroundStyle(text.isEmpty ? Theme.label2 : Theme.accentTop)
                 .symbolEffect(.bounce, value: text.isEmpty)
 
-            TextField("", text: $text, prompt: Text("Search windows, clipboard, sessions and files").foregroundColor(Theme.label3))
+            TextField("", text: $text, prompt: Text(placeholder).foregroundColor(Theme.label3))
                 .textFieldStyle(.plain)
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Theme.label1)
@@ -465,6 +474,7 @@ struct SearchField: View {
 struct TabBar: View {
     @Binding var tab: PanelTab
     let counts: [PanelTab: Int]
+    var fitEnabled: Bool = true
     let collecting: Bool
     var collectCount = 0
     let onCollect: () -> Void
@@ -476,18 +486,23 @@ struct TabBar: View {
     @State private var hoverCollect = false
     @State private var collectPulse = false
 
+    private var visibleTabs: [PanelTab] {
+        fitEnabled ? PanelTab.allCases : PanelTab.allCases.filter { $0 != .fit }
+    }
+
     private func symbol(_ t: PanelTab) -> String {
         switch t {
         case .all: return "sparkles"
         case .windows: return "square.grid.2x2"
         case .clipboard: return "doc.on.clipboard"
         case .files: return "folder"
+        case .fit: return "arrow.down.right.and.arrow.up.left"
         }
     }
 
     var body: some View {
         HStack(spacing: 5) {
-            ForEach(Array(PanelTab.allCases.enumerated()), id: \.element) { i, t in
+            ForEach(Array(visibleTabs.enumerated()), id: \.element) { i, t in
                 let isSelected = tab == t
                 let isHovering = hoveredTab == t && !isSelected
                 HStack(spacing: 7) {
@@ -743,6 +758,7 @@ struct EmptyState: View {
         case .clipboard: return "doc.on.clipboard"
         case .windows: return "square.grid.2x2"
         case .all: return "sparkles"
+        case .fit: return "arrow.down.right.and.arrow.up.left"
         }
     }
 
@@ -752,6 +768,7 @@ struct EmptyState: View {
         case .clipboard: return "Copy anything. Hold keeps it."
         case .windows: return "No windows open"
         case .all: return "Hold is ready"
+        case .fit: return "Drop any file to Fit"
         }
     }
 
@@ -761,6 +778,7 @@ struct EmptyState: View {
         case .clipboard: return "Copy a few things in a row and Hold lines them up for ⌘V."
         case .windows: return "Open an app and its live card appears right here."
         case .all: return "Copy something, drop a file on the notch, or press ⌘G to grab text."
+        case .fit: return "Pick an app limit and Hold shrinks it on-device."
         }
     }
 }
