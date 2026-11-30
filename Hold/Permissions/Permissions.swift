@@ -57,3 +57,61 @@ import os
         logger.error("Failed to open System Settings for \(primary, privacy: .public)")
     }
 }
+
+// MARK: - Recovery for test builds (added by Claude)
+
+extension Permissions {
+    /// macOS runs a quarantined app launched from Downloads out of a random read-only copy
+    /// ("App Translocation"). Permissions given to that copy don't stick.
+    static var isTranslocated: Bool { Bundle.main.bundlePath.contains("/AppTranslocation/") }
+
+    /// Clears every saved Accessibility / Screen Recording decision for Hold (stale entries
+    /// from older builds look "on" in System Settings but don't apply), then asks again.
+    /// Hold may only reset its own entries; this needs no admin password.
+    static func resetAndAskAgain() {
+        guard let id = Bundle.main.bundleIdentifier else { return }
+        for service in ["Accessibility", "ScreenCapture"] {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            p.arguments = ["reset", service, id]
+            do {
+                try p.run()
+                p.waitUntilExit()
+            } catch {
+                logger.error("tccutil reset \(service, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+        promptAccessibility()
+        openAccessibilitySettings()
+    }
+
+    /// Copies Hold into /Applications, clears the download quarantine flag so macOS stops
+    /// translocating it, opens the new copy and quits this one. Falls back to showing Finder.
+    static func moveToApplicationsAndRelaunch() {
+        let fm = FileManager.default
+        let src = Bundle.main.bundleURL
+        let dest = URL(fileURLWithPath: "/Applications").appendingPathComponent(src.lastPathComponent)
+        do {
+            if fm.fileExists(atPath: dest.path) { try fm.trashItem(at: dest, resultingItemURL: nil) }
+            try fm.copyItem(at: src, to: dest)
+            let x = Process()
+            x.executableURL = URL(fileURLWithPath: "/usr/bin/xattr")
+            x.arguments = ["-dr", "com.apple.quarantine", dest.path]
+            try? x.run()
+            x.waitUntilExit()
+            let log = logger
+            let cfg = NSWorkspace.OpenConfiguration()
+            cfg.createsNewApplicationInstance = true
+            NSWorkspace.shared.openApplication(at: dest, configuration: cfg) { _, error in
+                DispatchQueue.main.async {
+                    if let error { log.error("Relaunch failed: \(error.localizedDescription, privacy: .public)") }
+                    NSApp.terminate(nil)
+                }
+            }
+        } catch {
+            logger.error("Move to Applications failed: \(error.localizedDescription, privacy: .public)")
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications"))
+            NSWorkspace.shared.activateFileViewerSelecting([src])
+        }
+    }
+}

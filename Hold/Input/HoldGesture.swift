@@ -1,6 +1,6 @@
 import AppKit
 
-/// Detects "hold the trigger modifiers". Fires `onHold` after 200 ms with no other key or
+/// Detects "hold the trigger modifiers". Fires `onHold` after 170 ms with no other key or
 /// click in between (so system shortcuts like ⌥⌘Esc never open Hold), and `onRelease`
 /// when the modifiers are let go after a hold fired.
 @MainActor final class HoldGesture {
@@ -46,7 +46,7 @@ import AppKit
             cancelled = false
             onPrime?(true)
             timer?.cancel()
-            timer = after(0.2) { [weak self] in
+            timer = after(0.17) { [weak self] in
                 guard let self, self.down, !self.cancelled else { return }
                 self.isHeld = true
                 self.onHold?()
@@ -64,7 +64,8 @@ import AppKit
     }
 
     /// Another key or a click during the 200 ms wait means the user is doing a shortcut.
-    private func interrupt() {
+    /// Also called when a Hold shortcut (like ⌥⌘G) fires, so the panel doesn't open as well.
+    func interrupt() {
         guard down, !isHeld else { return }
         cancelled = true
         timer?.cancel()

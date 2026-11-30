@@ -27,7 +27,16 @@ import AppKit
         menu.removeAllItems()
         let trigger = app.settings.trigger.label
         add(menu, "Open Hold   (hold \(trigger))", #selector(openHold))
+        if app.settings.askEnabled {
+            add(menu, "Ask Your Screen   (\(trigger)A)", #selector(askScreen))
+        }
+        add(menu, "Grab Text from Screen   (\(trigger)G)", #selector(grabText))
         add(menu, app.collect.isActive ? "Stop Collecting" : "Start Collecting", #selector(toggleCollect))
+        if app.settings.fitEnabled {
+            add(menu, "Fit a File to App Limit…", #selector(fitFile))
+        }
+        add(menu, "Save Window Session", #selector(saveSession))
+        add(menu, "Save Session & Clear Desktop", #selector(saveAndClear))
         menu.addItem(.separator())
         add(menu, "Clear Clipboard History…", #selector(clearHistory))
         add(menu, "Settings…", #selector(openSettings), key: ",")
@@ -47,7 +56,32 @@ import AppKit
         after(0.15) { [weak self] in self?.app.notch.open() }
     }
 
+    @objc private func askScreen() {
+        after(0.2) { [weak self] in self?.app.ask.startFromScreen() }
+    }
+
     @objc private func toggleCollect() { app.collect.toggle() }
+
+    @objc private func saveSession() { app.notch.saveSession(clear: false) }
+    @objc private func saveAndClear() { app.notch.saveSession(clear: true) }
+
+    @objc private func fitFile() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Choose a file to Fit"
+        panel.prompt = "Fit"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            app.fit.start(with: url)
+        }
+    }
+
+    @objc private func grabText() {
+        // Wait for the menu to close so the overlay can take the mouse.
+        after(0.2) { [weak self] in self?.app.grab.start() }
+    }
 
     @objc private func clearHistory() {
         NSApp.activate(ignoringOtherApps: true)

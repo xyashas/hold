@@ -3,7 +3,10 @@
 **Hold everything.** A native Mac app that lives in the notch. Hold **⌥⌘** and a black panel grows out of the notch:
 
 - **Find it:** jump to any open window.
-- **Hold it:** everything you copy is kept. Turn on **Collect** and each ⌘V pastes the next thing you copied, in order.
+- **Hold it:** everything you copy is kept. Copy a few things in a row and **Collect** starts by itself: each ⌘V pastes the next thing you copied, in order. (Or start it by hand with ⌘K.)
+- **Grab it:** press **⌥⌘G** from anywhere, drag a box over any text on screen (images, videos, locked PDFs, QR codes) and it's copied. Read on-device with Vision.
+- **Act on it:** copy an address, phone number, email, date, colour, sum or JSON and Hold offers the next step right in the notch: Directions, Call, Add to Calendar, the answer, RGB, formatted JSON. **⌘↩** runs it from the panel.
+- **Save your setup:** ⌘S saves every open window and browser tab as a session (⌘⇧S also clears the desktop). Restore it later and apps, documents and tabs come back, each window where it was.
 - **Send it:** drop files on the notch to hold them, then drag them out into any app.
 
 Status: **v0.1, in production.** Built in public.
@@ -36,6 +39,7 @@ open Hold.xcodeproj   # then ⌘R
 | Panel UI, tray, toast, drop strip | `Hold/UI/*` | Claude |
 | Collect / paste in order | `Hold/Features/Collect/*` | Claude |
 | File shelf | `Hold/Features/Shelf/*` | Claude |
+| Grab (screen text + QR, overlay) | `Hold/Features/Grab/*` | Claude |
 | Search sections | `Hold/Features/Search/SearchEngine.swift` | Claude |
 | Clipboard engine | `Hold/Features/Clipboard/*` | Gemini, task 1 |
 | Window switcher engine | `Hold/Features/Windows/*` | Gemini, task 2 |

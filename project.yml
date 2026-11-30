@@ -27,10 +27,12 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: "© 2026 Hold"
+        NSAppleEventsUsageDescription: "Hold reads your open browser tabs when you save a window session, and reopens them when you restore it."
     entitlements:
       path: Hold/Hold.entitlements
       properties:
         com.apple.security.app-sandbox: false
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.hold.Hold
@@ -46,6 +48,8 @@ targets:
     sources:
       - path: HoldTests
       - path: Hold/Features/Search/FuzzyMatch.swift
+      - path: Hold/Features/Fit/FitPresets.swift
+      - path: Hold/Features/Ask/AskModels.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.hold.HoldTests

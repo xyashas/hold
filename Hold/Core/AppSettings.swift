@@ -52,6 +52,24 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
     @Published var onboardingDone: Bool { didSet { d.set(onboardingDone, forKey: "onboardingDone") } }
     /// Soft system sounds on open and paste. Off by default.
     @Published var soundEffects: Bool { didSet { d.set(soundEffects, forKey: "soundEffects") } }
+    /// Copying two different things in a row (no paste between) starts Collect by itself. On by default.
+    @Published var autoCollect: Bool { didSet { d.set(autoCollect, forKey: "autoCollect") } }
+    /// Enable the Fit file-shrinking drop zone and Shelf Fit actions. On by default.
+    @Published var fitEnabled: Bool { didSet { d.set(fitEnabled, forKey: "fitEnabled") } }
+    /// Automatically pick the upload limit matching the frontmost app or browser tab. On by default.
+    @Published var fitAutoDetectApp: Bool { didSet { d.set(fitAutoDetectApp, forKey: "fitAutoDetectApp") } }
+    /// Last app preset selected in Fit (e.g. "discord", "gmail", "whatsapp").
+    @Published var fitLastPresetID: String { didSet { d.set(fitLastPresetID, forKey: "fitLastPresetID") } }
+    /// Enable Ask Your Screen (⌥⌘A and the Ask tab). On by default.
+    @Published var askEnabled: Bool { didSet { d.set(askEnabled, forKey: "askEnabled") } }
+    /// Which AI backend powers Ask: Hold Cloud (zero setup) or Local Only (Ollama).
+    @Published var askBackendMode: AskBackendMode { didSet { d.set(askBackendMode.rawValue, forKey: "askBackendMode") } }
+    /// Cloud proxy endpoint for Ask (defaults to Hold's Vercel proxy).
+    @Published var askEndpointURL: String { didSet { d.set(askEndpointURL, forKey: "askEndpointURL") } }
+    /// Local Ollama base URL when running in Local Only mode.
+    @Published var askOllamaURL: String { didSet { d.set(askOllamaURL, forKey: "askOllamaURL") } }
+    /// Optional explicit Ollama model name (empty = auto-pick first installed vision/chat model).
+    @Published var askOllamaModel: String { didSet { d.set(askOllamaModel, forKey: "askOllamaModel") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -70,6 +88,15 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         excludedBundleIDs = d.stringArray(forKey: "excludedBundleIDs") ?? AppSettings.defaultExcludedApps
         onboardingDone = d.bool(forKey: "onboardingDone")
         soundEffects = d.bool(forKey: "soundEffects")
+        autoCollect = d.object(forKey: "autoCollect") as? Bool ?? true
+        fitEnabled = d.object(forKey: "fitEnabled") as? Bool ?? true
+        fitAutoDetectApp = d.object(forKey: "fitAutoDetectApp") as? Bool ?? true
+        fitLastPresetID = d.string(forKey: "fitLastPresetID") ?? "discord"
+        askEnabled = d.object(forKey: "askEnabled") as? Bool ?? true
+        askBackendMode = AskBackendMode(rawValue: d.string(forKey: "askBackendMode") ?? "") ?? .cloud
+        askEndpointURL = d.string(forKey: "askEndpointURL") ?? AskPrompts.defaultEndpoint
+        askOllamaURL = d.string(forKey: "askOllamaURL") ?? AskPrompts.defaultOllamaURL
+        askOllamaModel = d.string(forKey: "askOllamaModel") ?? ""
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 }
