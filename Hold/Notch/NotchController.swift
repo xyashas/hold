@@ -14,13 +14,19 @@ struct ToastInfo: Equatable {
     var bundleID: String?
     var symbol: String
     var image: NSImage?
+    /// Live colour swatch when the user copied a hex code (e.g. #7c6cff).
+    var swatch: NSColor? = nil
+    /// Tiny micro-badge over the source app icon (e.g. "link", "photo", "doc.on.doc").
+    var kindSymbol: String? = nil
     var style: ToastStyle = .success
-    /// Small trailing label, e.g. "4 lines".
+    /// Small trailing label, e.g. "4 lines" or "HEX".
     var badge: String?
     /// How long it stays up; drives the thin countdown line under it.
-    var duration: Double = 1.3
+    var duration: Double = 1.5
     /// Smart actions offered right in the toast (e.g. Directions for an address).
     var actions: [SmartAction] = []
+    /// Whether clicking the toast body opens Hold so you can act on it immediately.
+    var opensPanelOnTap: Bool = false
 }
 
 /// Things you can do to a result from the keyboard or its right-click menu.
@@ -72,6 +78,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     @Published var selection = 0
     @Published private(set) var focusToken = 0
     @Published private(set) var toast: ToastInfo?
+    @Published private(set) var isToastHovered = false
     @Published private(set) var dropMessage: String?
     @Published private(set) var hint: String?
     /// Space toggles a large preview of the selected item.
@@ -239,44 +246,148 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     }
 
     func showCopied(_ item: ClipItem) {
-        let detail: String
-        switch item.kind {
-        case .image: detail = "Image"
-        default: detail = item.title
-        }
+        let swatch = SmartActions.swatch(for: item)
         let acts = Array(SmartActions.actions(for: item, app: app).prefix(2))
-        showToast(ToastInfo(title: "Copied", detail: detail, bundleID: item.sourceBundleID, symbol: "doc.on.doc.fill",
-                            image: item.kind == .image ? app.clipboard.image(for: item) : nil, actions: acts),
-                  duration: acts.isEmpty ? 1.3 : 3.4)
+        let detail: String
+        let kindSymbol: String
+        var badge: String?
+
+        switch item.kind {
+        case .image:
+            detail = item.sourceAppName.map { "Image from \($0)" } ?? "Image saved to clipboard"
+            kindSymbol = "photo.fill"
+            badge = "IMG"
+        case .link:
+            if let u = URL(string: item.text ?? ""), let host = u.host {
+                let cleanHost = host.replacingOccurrences(of: "www.", with: "")
+                let path = u.path.count > 1 ? u.path : ""
+                detail = cleanHost + path
+            } else {
+                detail = item.title
+            }
+            kindSymbol = "link"
+            badge = acts.isEmpty ? "LINK" : nil
+        case .file:
+            detail = item.title
+            kindSymbol = "doc.fill"
+            badge = item.fileNames.count > 1 ? "\(item.fileNames.count) files" : "FILE"
+        case .text:
+            detail = item.title
+            kindSymbol = swatch != nil ? "paintpalette.fill" : "text.alignleft"
+            if swatch != nil {
+                badge = "HEX"
+            } else if acts.isEmpty {
+                let raw = (item.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let lines = raw.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+                let words = raw.split(whereSeparator: \.isWhitespace).count
+                if lines > 1 {
+                    badge = "\(lines) lines"
+                } else if words >= 4 {
+                    badge = "\(words) words"
+                }
+            }
+        }
+
+        Feel.tick()
+        showToast(
+            ToastInfo(
+                title: swatch != nil ? "Color copied" : "Copied",
+                detail: detail,
+                bundleID: item.sourceBundleID,
+                symbol: kindSymbol,
+                image: item.kind == .image ? app.clipboard.image(for: item) : nil,
+                swatch: swatch,
+                kindSymbol: kindSymbol,
+                badge: badge,
+                actions: acts,
+                opensPanelOnTap: true
+            ),
+            duration: acts.isEmpty ? 1.65 : 3.8
+        )
     }
 
     /// Grab finished: what it read, and how much.
     func showGrabbed(_ item: ClipItem, lines: Int) {
         let link = item.kind == .link
+        let swatch = SmartActions.swatch(for: item)
         // Grabbed an address off a poster? Directions is right there, same as a normal copy.
         let acts = Array(SmartActions.actions(for: item, app: app).prefix(2))
-        showToast(ToastInfo(title: link ? "Link grabbed" : "Text grabbed", detail: item.title,
-                            symbol: link ? "qrcode.viewfinder" : "text.viewfinder",
-                            badge: link || !acts.isEmpty ? nil : (lines == 1 ? "1 line" : "\(lines) lines"),
-                            actions: acts),
-                  duration: acts.isEmpty ? 1.8 : 3.6)
+        Feel.tick()
+        showToast(
+            ToastInfo(
+                title: link ? "Link grabbed" : (swatch != nil ? "Color grabbed" : "Text grabbed"),
+                detail: item.title,
+                symbol: link ? "qrcode.viewfinder" : "text.viewfinder",
+                swatch: swatch,
+                kindSymbol: link ? "qrcode" : "text.viewfinder",
+                badge: link || !acts.isEmpty ? nil : (swatch != nil ? "HEX" : (lines == 1 ? "1 line" : "\(lines) lines")),
+                actions: acts,
+                opensPanelOnTap: true
+            ),
+            duration: acts.isEmpty ? 2.0 : 4.0
+        )
     }
 
     /// A short message from the notch (a missing permission, nothing found…).
     func showNotice(title: String, detail: String, symbol: String, style: ToastStyle) {
-        showToast(ToastInfo(title: title, detail: detail, symbol: symbol, style: style), duration: 2.4)
+        showToast(ToastInfo(title: title, detail: detail, symbol: symbol, style: style), duration: 2.5)
     }
 
-    private func showToast(_ info: ToastInfo, duration: Double = 1.3) {
+    private func showToast(_ info: ToastInfo, duration: Double = 1.5) {
         guard mode == .collapsed || mode == .peek(.toast) else { return }
         var info = info
         info.duration = duration
+        isToastHovered = false
         toast = info
         go(.peek(.toast))
         toastTask?.cancel()
         toastTask = after(duration) { [weak self] in
             guard let self, self.mode == .peek(.toast) else { return }
+            self.isToastHovered = false
             self.go(.collapsed)
+        }
+    }
+
+    func toastTapped() {
+        guard mode == .peek(.toast), toast?.opensPanelOnTap == true else { return }
+        toastTask?.cancel()
+        isToastHovered = false
+        open()
+    }
+
+    /// Opens Settings cleanly from the panel footer.
+    func openSettings() {
+        Feel.soft()
+        dismiss(restoreFocus: false)
+        app.openSettings()
+    }
+
+    /// Toggles the Space-bar preview pane, optionally focusing a specific result first.
+    func togglePreview(_ id: String? = nil) {
+        if let id { select(id) }
+        guard selectedResult != nil else { return }
+        Feel.soft()
+        light("space")
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) {
+            previewing.toggle()
+        }
+    }
+
+    /// Lets footer hints act as real clickable buttons.
+    func triggerHint(_ key: String) {
+        switch key {
+        case "↩": light("↩"); activateSelection()
+        case "⌘C": light("⌘C"); copySelection()
+        case "⌘P": light("⌘P"); pinSelection()
+        case "⌘W": closeSelectedWindow()
+        case "⌘↩":
+            if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
+        case "space": togglePreview()
+        case "⌘G": light("⌘G"); app.grab.start()
+        case "esc":
+            light("esc")
+            if previewing { previewing = false } else { dismiss() }
+        default: break
         }
     }
 
@@ -319,10 +430,12 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     /// The pointer is over an interactive toast: keep it up until it leaves.
     func toastHovering(_ inside: Bool) {
         guard mode == .peek(.toast) else { return }
+        isToastHovered = inside
         toastTask?.cancel()
         if !inside {
-            toastTask = after(1.4) { [weak self] in
+            toastTask = after(1.3) { [weak self] in
                 guard let self, self.mode == .peek(.toast) else { return }
+                self.isToastHovered = false
                 self.go(.collapsed)
             }
         }
@@ -875,9 +988,13 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         case .collapsed: return n
         case .peek(.toast):
             let wide = !(toast?.actions.isEmpty ?? true)
-            return CGSize(width: max(n.width + (wide ? 330 : 150), wide ? 520 : 340), height: n.height + 48)
-        case .peek(.tray): return CGSize(width: max(n.width + 380, 600), height: n.height + 92)
-        case .peek(.shelfDrop): return CGSize(width: max(n.width + 320, 520), height: n.height + 104)
+            let hasVisual = toast?.image != nil || toast?.swatch != nil
+            return CGSize(
+                width: max(n.width + (wide ? 360 : (hasVisual ? 200 : 176)), wide ? 560 : 376),
+                height: n.height + 56
+            )
+        case .peek(.tray): return CGSize(width: max(n.width + 420, 640), height: n.height + 100)
+        case .peek(.shelfDrop): return CGSize(width: max(n.width + 340, 540), height: n.height + 110)
         case .open:
             return CGSize(width: min(Theme.Notch.openWidth, sw * 0.9),
                           height: min(n.height + Theme.Notch.openHeight, sh * 0.82))
@@ -912,7 +1029,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
         if new == .collapsed {
             panel.ignoresMouseEvents = true
         } else {
-            panel.ignoresMouseEvents = new == .peek(.shelfDrop) || (new == .peek(.toast) && (toast?.actions.isEmpty ?? true))
+            let interactiveToast = new == .peek(.toast) && (!(toast?.actions.isEmpty ?? true) || (toast?.opensPanelOnTap ?? false))
+            panel.ignoresMouseEvents = new == .peek(.shelfDrop) || (new == .peek(.toast) && !interactiveToast)
             panel.orderFrontRegardless()
         }
         if new == .open {

@@ -34,7 +34,7 @@ final class GrabOverlayWindow: NSPanel {
 }
 
 /// Draws the dimmed screen with a clear "hole" where you drag, plus marching-ants edges,
-/// corner brackets, a live size label, and the scan/success animations after release.
+/// corner brackets, a live size label, and the laser-scan/success animations after release.
 ///
 /// Drag to select · hold space to move the box · shift for a square · esc to cancel.
 final class GrabSelectionView: NSView {
@@ -47,8 +47,10 @@ final class GrabSelectionView: NSView {
     private let corners = CAShapeLayer()
     private let scanClip = CALayer()
     private let scanBand = CAGradientLayer()
+    private let scanLaser = CALayer()
     private let flash = CAShapeLayer()
     private let guides = CAShapeLayer()
+    private let reticle = CAShapeLayer()
     private let sizePill = Pill()
     private let hintPill = Pill()
 
@@ -60,7 +62,7 @@ final class GrabSelectionView: NSView {
     private(set) var selectionRect: CGRect = .zero
 
     private static let accent = NSColor(hex: 0x7C6CFF)
-    private static let accentTop = NSColor(hex: 0xA596FF)
+    private static let accentTop = NSColor(hex: 0xB6AAFF)
     private static let success = NSColor(hex: 0x34C759)
 
     override init(frame: NSRect) {
@@ -68,21 +70,21 @@ final class GrabSelectionView: NSView {
         wantsLayer = true
         guard let root = layer else { return }
 
-        dim.fillColor = NSColor.black.withAlphaComponent(0.38).cgColor
+        dim.fillColor = NSColor(hex: 0x05040A, alpha: 0.42).cgColor
         dim.fillRule = .evenOdd
         root.addSublayer(dim)
 
         glow.fillColor = nil
         glow.strokeColor = Self.accent.cgColor
-        glow.lineWidth = 2
+        glow.lineWidth = 2.2
         glow.shadowColor = Self.accent.cgColor
-        glow.shadowRadius = 14
-        glow.shadowOpacity = 0.9
+        glow.shadowRadius = 16
+        glow.shadowOpacity = 0.95
         glow.shadowOffset = .zero
         root.addSublayer(glow)
 
         ants.fillColor = nil
-        ants.strokeColor = NSColor.white.withAlphaComponent(0.9).cgColor
+        ants.strokeColor = NSColor.white.withAlphaComponent(0.92).cgColor
         ants.lineWidth = 1
         ants.lineDashPattern = [6, 5]
         root.addSublayer(ants)
@@ -98,41 +100,67 @@ final class GrabSelectionView: NSView {
         corners.lineWidth = 3.5
         corners.lineCap = .round
         corners.lineJoin = .round
+        corners.shadowColor = Self.accent.cgColor
+        corners.shadowRadius = 6
+        corners.shadowOpacity = 0.7
+        corners.shadowOffset = .zero
         root.addSublayer(corners)
 
         scanClip.masksToBounds = true
-        scanClip.cornerRadius = 7
+        scanClip.cornerRadius = 8
         scanClip.opacity = 0
-        scanBand.colors = [Self.accent.withAlphaComponent(0).cgColor,
-                           Self.accentTop.withAlphaComponent(0.42).cgColor,
-                           Self.accent.withAlphaComponent(0).cgColor]
+        scanBand.colors = [
+            Self.accent.withAlphaComponent(0).cgColor,
+            Self.accent.withAlphaComponent(0.28).cgColor,
+            Self.accentTop.withAlphaComponent(0.55).cgColor,
+            Self.accent.withAlphaComponent(0).cgColor
+        ]
+        scanBand.locations = [0, 0.45, 0.85, 1]
         scanBand.startPoint = CGPoint(x: 0.5, y: 0)
         scanBand.endPoint = CGPoint(x: 0.5, y: 1)
+        scanLaser.backgroundColor = NSColor.white.withAlphaComponent(0.92).cgColor
+        scanLaser.shadowColor = Self.accentTop.cgColor
+        scanLaser.shadowRadius = 8
+        scanLaser.shadowOpacity = 1
+        scanLaser.shadowOffset = .zero
+        scanBand.addSublayer(scanLaser)
         scanClip.addSublayer(scanBand)
         root.addSublayer(scanClip)
 
-        flash.fillColor = Self.success.withAlphaComponent(0.22).cgColor
+        flash.fillColor = Self.success.withAlphaComponent(0.24).cgColor
         flash.strokeColor = Self.success.cgColor
         flash.lineWidth = 2.5
         flash.opacity = 0
         root.addSublayer(flash)
 
         guides.fillColor = nil
-        guides.strokeColor = NSColor.white.withAlphaComponent(0.22).cgColor
+        guides.strokeColor = Self.accentTop.withAlphaComponent(0.26).cgColor
         guides.lineWidth = 1
-        guides.lineDashPattern = [2, 4]
+        guides.lineDashPattern = [3, 4]
         root.addSublayer(guides)
 
+        reticle.fillColor = Self.accentTop.withAlphaComponent(0.9).cgColor
+        reticle.shadowColor = Self.accent.cgColor
+        reticle.shadowRadius = 6
+        reticle.shadowOpacity = 0.9
+        reticle.shadowOffset = .zero
+        root.addSublayer(reticle)
+
         for pill in [sizePill, hintPill] { addSubview(pill) }
-        hintPill.set(text: "Drag over any text to grab it", keys: ["space", "esc"], keyLabels: ["move", "cancel"])
-        sizePill.set(text: "", keys: [], keyLabels: [])
+        hintPill.set(
+            symbol: "text.viewfinder",
+            text: "Drag over any text or QR code",
+            keys: ["space", "shift", "esc"],
+            keyLabels: ["move", "square", "cancel"]
+        )
+        sizePill.set(text: "", keys: [], keyLabels: [], monospace: true)
         sizePill.isHidden = true
 
         root.opacity = 0
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
-        fade.duration = 0.18
+        fade.duration = 0.16
         root.add(fade, forKey: "in")
         root.opacity = 1
 
@@ -167,7 +195,7 @@ final class GrabSelectionView: NSView {
         drawGuides(at: convert(event.locationInWindow, from: nil))
     }
 
-    /// Hairline crosshair across the whole screen, so you can line the box up with the text.
+    /// Hairline crosshair + glowing precision center dot across the screen.
     private func drawGuides(at p: CGPoint?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -176,8 +204,10 @@ final class GrabSelectionView: NSView {
             path.move(to: CGPoint(x: 0, y: p.y.rounded() + 0.5)); path.addLine(to: CGPoint(x: bounds.width, y: p.y.rounded() + 0.5))
             path.move(to: CGPoint(x: p.x.rounded() + 0.5, y: 0)); path.addLine(to: CGPoint(x: p.x.rounded() + 0.5, y: bounds.height))
             guides.path = path
+            reticle.path = CGPath(ellipseIn: CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5), transform: nil)
         } else {
             guides.path = nil
+            reticle.path = nil
         }
         CATransaction.commit()
     }
@@ -247,14 +277,15 @@ final class GrabSelectionView: NSView {
 
     // MARK: after release
 
-    /// A light band sweeps through the box while the text is being read.
+    /// A luminous dual-layer laser beam sweeps through the box while OCR reads the pixels.
     func beginScan() {
         let r = selectionRect
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         scanClip.frame = r
-        let band = max(36, r.height * 0.55)
+        let band = max(44, r.height * 0.45)
         scanBand.frame = CGRect(x: 0, y: -band, width: r.width, height: band)
+        scanLaser.frame = CGRect(x: 0, y: band - 2, width: r.width, height: 2)
         CATransaction.commit()
         sizePill.isHidden = true
 
@@ -262,21 +293,21 @@ final class GrabSelectionView: NSView {
         let sweep = CABasicAnimation(keyPath: "position.y")
         sweep.fromValue = -band / 2
         sweep.toValue = r.height + band / 2
-        sweep.duration = 0.7
+        sweep.duration = 0.65
         sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         sweep.repeatCount = .infinity
         scanBand.add(sweep, forKey: "sweep")
 
         let breathe = CABasicAnimation(keyPath: "shadowRadius")
-        breathe.fromValue = 10
-        breathe.toValue = 22
-        breathe.duration = 0.45
+        breathe.fromValue = 12
+        breathe.toValue = 26
+        breathe.duration = 0.42
         breathe.autoreverses = true
         breathe.repeatCount = .infinity
         glow.add(breathe, forKey: "breathe")
     }
 
-    /// Green flash for success, a small shake for "no text here".
+    /// Emerald flash for success, a crisp horizontal shake for "no text here".
     func finish(success: Bool) {
         scanBand.removeAllAnimations()
         glow.removeAnimation(forKey: "breathe")
@@ -289,10 +320,11 @@ final class GrabSelectionView: NSView {
             glow.strokeColor = Self.success.cgColor
             glow.shadowColor = Self.success.cgColor
             corners.strokeColor = Self.success.cgColor
+            corners.shadowColor = Self.success.cgColor
             let pulse = CAKeyframeAnimation(keyPath: "opacity")
             pulse.values = [0, 1, 0]
-            pulse.keyTimes = [0, 0.25, 1]
-            pulse.duration = 0.5
+            pulse.keyTimes = [0, 0.22, 1]
+            pulse.duration = 0.48
             flash.add(pulse, forKey: "flash")
         } else {
             let shake = CAKeyframeAnimation(keyPath: "transform.translation.x")
@@ -326,7 +358,7 @@ final class GrabSelectionView: NSView {
 
         if has, anchor != nil {
             sizePill.isHidden = false
-            sizePill.set(text: "\(Int(r.width)) × \(Int(r.height))", keys: [], keyLabels: [])
+            sizePill.set(text: "\(Int(r.width)) × \(Int(r.height))", keys: [], keyLabels: [], monospace: true)
             let s = sizePill.fittingSize
             var x = r.maxX - s.width
             var y = r.minY - s.height - 10
@@ -341,7 +373,7 @@ final class GrabSelectionView: NSView {
 
     /// Rounded box path. CoreGraphics traps if the radius exceeds half a side, so clamp it.
     private static func rounded(_ r: CGRect) -> CGPath {
-        let k = max(0, min(7, r.width / 2 - 0.01, r.height / 2 - 0.01))
+        let k = max(0, min(8, r.width / 2 - 0.01, r.height / 2 - 0.01))
         return CGPath(roundedRect: r, cornerWidth: k, cornerHeight: k, transform: nil)
     }
 
@@ -366,25 +398,26 @@ final class GrabSelectionView: NSView {
     }
 }
 
-/// Dark rounded label used for the hint and the size readout.
+/// Obsidian glass pill used for the top hint and the live pixel readout.
 private final class Pill: NSView {
     private let stack = NSStackView()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(white: 0.06, alpha: 0.88).cgColor
-        layer?.cornerRadius = 15
+        layer?.backgroundColor = NSColor(hex: 0x0B0915, alpha: 0.90).cgColor
+        layer?.cornerRadius = 16
         layer?.cornerCurve = .continuous
         layer?.borderWidth = 1
-        layer?.borderColor = NSColor.white.withAlphaComponent(0.12).cgColor
+        layer?.borderColor = NSColor(hex: 0xB6AAFF, alpha: 0.24).cgColor
         layer?.shadowColor = NSColor.black.cgColor
-        layer?.shadowOpacity = 0.5
-        layer?.shadowRadius = 16
+        layer?.shadowOpacity = 0.65
+        layer?.shadowRadius = 18
         layer?.shadowOffset = CGSize(width: 0, height: -6)
         stack.orientation = .horizontal
+        stack.alignment = .centerY
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
+        stack.edgeInsets = NSEdgeInsets(top: 8, left: 15, bottom: 8, right: 15)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -397,33 +430,39 @@ private final class Pill: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func set(text: String, keys: [String], keyLabels: [String]) {
+    func set(symbol: String? = nil, text: String, keys: [String], keyLabels: [String], monospace: Bool = false) {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        if let symbol, let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            let iv = NSImageView(image: img)
+            iv.contentTintColor = NSColor(hex: 0xB6AAFF)
+            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            stack.addArrangedSubview(iv)
+        }
         if !text.isEmpty {
-            stack.addArrangedSubview(Self.label(text, size: 13, weight: .semibold, color: NSColor.white.withAlphaComponent(0.95)))
+            stack.addArrangedSubview(Self.label(text, size: 12.5, weight: .semibold, color: NSColor.white.withAlphaComponent(0.95), monospace: monospace))
         }
         for (k, l) in zip(keys, keyLabels) {
             stack.addArrangedSubview(Self.keycap(k))
-            stack.addArrangedSubview(Self.label(l, size: 12, weight: .medium, color: NSColor.white.withAlphaComponent(0.5)))
+            stack.addArrangedSubview(Self.label(l, size: 11.5, weight: .medium, color: NSColor.white.withAlphaComponent(0.55)))
         }
         layoutSubtreeIfNeeded()
     }
 
-    private static func label(_ s: String, size: CGFloat, weight: NSFont.Weight, color: NSColor) -> NSTextField {
+    private static func label(_ s: String, size: CGFloat, weight: NSFont.Weight, color: NSColor, monospace: Bool = false) -> NSTextField {
         let f = NSTextField(labelWithString: s)
-        f.font = .systemFont(ofSize: size, weight: weight)
+        f.font = monospace ? .monospacedDigitSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
         f.textColor = color
         return f
     }
 
     private static func keycap(_ s: String) -> NSView {
-        let f = label(s, size: 10.5, weight: .semibold, color: NSColor.white.withAlphaComponent(0.7))
+        let f = label(s, size: 10.5, weight: .semibold, color: NSColor.white.withAlphaComponent(0.82))
         let box = NSView()
         box.wantsLayer = true
-        box.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.1).cgColor
-        box.layer?.cornerRadius = 5
-        box.layer?.borderWidth = 0.5
-        box.layer?.borderColor = NSColor.white.withAlphaComponent(0.14).cgColor
+        box.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.11).cgColor
+        box.layer?.cornerRadius = 5.5
+        box.layer?.borderWidth = 0.6
+        box.layer?.borderColor = NSColor.white.withAlphaComponent(0.18).cgColor
         f.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(f)
         NSLayoutConstraint.activate([
