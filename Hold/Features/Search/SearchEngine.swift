@@ -1,7 +1,12 @@
 import Foundation
 
 enum PanelTab: String, CaseIterable, Identifiable {
-    case all = "All", windows = "Windows", clipboard = "Clipboard", files = "Files", fit = "Fit"
+    case windows = "Windows", clipboard = "Clipboard", files = "Files", fit = "Fit"
+    var id: String { rawValue }
+}
+
+enum ClipFilter: String, CaseIterable, Identifiable {
+    case all = "All", pinned = "Pinned", links = "Links", images = "Images"
     var id: String { rawValue }
 }
 
@@ -21,7 +26,7 @@ enum HoldResult: Identifiable, Hashable {
     }
 }
 
-enum SectionStyle { case cards, rows, tiles }
+enum SectionStyle { case cards, sessionCards, rows, tiles }
 
 struct ResultSection: Identifiable {
     let id: String
@@ -31,10 +36,17 @@ struct ResultSection: Identifiable {
 }
 
 enum SearchEngine {
-    static func sections(query: String, tab: PanelTab, windows: [WindowInfo], clips: [ClipItem], files: [ShelfFile],
-                         sessions: [WindowSession] = []) -> [ResultSection] {
+    static func sections(
+        query: String,
+        tab: PanelTab,
+        clipFilter: ClipFilter = .all,
+        windows: [WindowInfo],
+        clips: [ClipItem],
+        files: [ShelfFile],
+        sessions: [WindowSession] = []
+    ) -> [ResultSection] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let all = tab == .all
+        let isGlobalSearch = !q.isEmpty
 
         func rank<T>(_ xs: [T], limit: Int, keys: (T) -> [String]) -> [T] {
             if q.isEmpty { return Array(xs.prefix(limit)) }
@@ -52,25 +64,51 @@ enum SearchEngine {
         }
 
         var out: [ResultSection] = []
-        if all || tab == .windows {
-            let w = rank(windows, limit: all ? (q.isEmpty ? 4 : 8) : 80) { [$0.title, $0.appName] }
-            if !w.isEmpty { out.append(ResultSection(id: "windows", title: "Windows", style: .cards, results: w.map(HoldResult.window))) }
-            let s = rank(sessions, limit: all ? (q.isEmpty ? 3 : 5) : 100) { s in
+
+        // Windows & Saved Sessions
+        if isGlobalSearch || tab == .windows {
+            let w = rank(windows, limit: isGlobalSearch ? 8 : 80) { [$0.title, $0.appName] }
+            if !w.isEmpty {
+                out.append(ResultSection(id: "windows", title: "Windows", style: .cards, results: w.map(HoldResult.window)))
+            }
+            let s = rank(sessions, limit: isGlobalSearch ? 4 : 100) { s in
                 [s.name, s.windows.map(\.appName).joined(separator: " "),
                  s.browserWindows.flatMap(\.tabs).prefix(60).map(\.title).joined(separator: " ")]
             }
-            if !s.isEmpty { out.append(ResultSection(id: "sessions", title: "Sessions", style: .rows, results: s.map(HoldResult.session))) }
+            if !s.isEmpty {
+                out.append(ResultSection(id: "sessions", title: "Saved Sessions", style: .sessionCards, results: s.map(HoldResult.session)))
+            }
         }
-        if all || tab == .clipboard {
-            let c = rank(clips, limit: all ? (q.isEmpty ? 6 : 10) : 300) { item in
+
+        // Clipboard
+        if isGlobalSearch || tab == .clipboard {
+            let filteredClips: [ClipItem]
+            if isGlobalSearch || clipFilter == .all {
+                filteredClips = clips
+            } else {
+                switch clipFilter {
+                case .all: filteredClips = clips
+                case .pinned: filteredClips = clips.filter(\.pinned)
+                case .links: filteredClips = clips.filter { $0.kind == .link }
+                case .images: filteredClips = clips.filter { $0.kind == .image }
+                }
+            }
+            let c = rank(filteredClips, limit: isGlobalSearch ? 10 : 300) { item in
                 [String((item.text ?? "").prefix(2000)), item.fileNames.joined(separator: " "), item.sourceAppName ?? ""]
             }
-            if !c.isEmpty { out.append(ResultSection(id: "clipboard", title: "Clipboard", style: .rows, results: c.map(HoldResult.clip))) }
+            if !c.isEmpty {
+                out.append(ResultSection(id: "clipboard", title: "Clipboard", style: .rows, results: c.map(HoldResult.clip)))
+            }
         }
-        if all || tab == .files {
-            let f = rank(files, limit: all ? 6 : 200) { [$0.name] }
-            if !f.isEmpty { out.append(ResultSection(id: "files", title: "Files", style: .tiles, results: f.map(HoldResult.file))) }
+
+        // Files Shelf
+        if isGlobalSearch || tab == .files {
+            let f = rank(files, limit: isGlobalSearch ? 8 : 200) { [$0.name] }
+            if !f.isEmpty {
+                out.append(ResultSection(id: "files", title: "Files", style: .tiles, results: f.map(HoldResult.file)))
+            }
         }
+
         return out
     }
 }

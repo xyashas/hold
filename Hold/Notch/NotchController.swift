@@ -56,13 +56,21 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             withAnimation(.easeOut(duration: 0.18)) { rebuild() }
         }
     }
-    @Published var tab: PanelTab = .all {
+    @Published var tab: PanelTab = .windows {
         didSet {
             guard tab != oldValue else { return }
             let order = PanelTab.allCases
             tabForward = (order.firstIndex(of: tab) ?? 0) > (order.firstIndex(of: oldValue) ?? 0)
             selection = 0
+            previewing = false
             rebuild()
+        }
+    }
+    @Published var clipFilter: ClipFilter = .all {
+        didSet {
+            guard clipFilter != oldValue else { return }
+            selection = 0
+            withAnimation(Theme.Motion.select) { rebuild() }
         }
     }
     /// Which way the results slide when the tab changes.
@@ -89,28 +97,25 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     var selectedID: String? { flat.indices.contains(selection) ? flat[selection].id : nil }
     var selectedResult: HoldResult? { flat.indices.contains(selection) ? flat[selection] : nil }
 
-    /// Footer hints for whatever is selected right now.
+    /// Calm, minimal footer hints for whatever is currently focused.
     var footerHints: [(String, String)] {
-        if tab == .fit {
-            var h: [(String, String)] = []
+        if tab == .fit && query.isEmpty {
             if app.fit.outputURL != nil {
-                h.append(("⌘C", "Copy file"))
+                return [("⌘C", "Copy file")]
             }
-            h.append(("⌘G", "Grab text"))
-            return h
+            return []
         }
-        var h: [(String, String)] = [("←↑↓→", "Navigate")]
+        var h: [(String, String)] = []
         switch selectedResult {
-        case .window?: h += [("↩", "Switch"), ("⌘W", "Close")]
-        case .clip?:
-            h += [("↩", "Paste"), ("⌘C", "Copy")]
-            if let first = actions(for: selectedResult).first { h.append(("⌘↩", first.title)) } else { h.append(("⌘P", "Pin")) }
-        case .file?: h += [("↩", "Open"), ("⌘C", "Copy")]
-        case .session?: h += [("↩", "Restore"), ("⌘C", "Copy links")]
+        case .window?: h.append(("↩", "Switch"))
+        case .clip?: h.append(("↩", "Paste"))
+        case .file?: h.append(("↩", "Open"))
+        case .session?: h.append(("↩", "Restore"))
         case nil: break
         }
-        if selectedResult != nil { h.append(("space", previewing ? "Close preview" : "Preview")) }
-        h.append(("⌘G", "Grab text"))  // ⌥⌘G works from anywhere too
+        if selectedResult != nil {
+            h.append(("space", previewing ? "Close" : "Preview"))
+        }
         return h
     }
 
@@ -213,7 +218,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             previousApp = front
         }
         query = ""
-        tab = .all
+        tab = .windows
+        clipFilter = .all
         selection = 0
         previewing = false
         firingID = nil
@@ -393,6 +399,23 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         toastTask?.cancel()
         isToastHovered = false
         open()
+    }
+
+    /// Opens Finder picker to add files directly onto the Shelf from the Files tab.
+    func pickFilesForShelf() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Add files to Hold Shelf"
+        panel.prompt = "Hold"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK, !panel.urls.isEmpty {
+            app.shelf.add(panel.urls)
+            Feel.engage()
+            if mode != .open { open() }
+            tab = .files
+        }
     }
 
     /// Opens Settings cleanly from the panel footer.
@@ -858,8 +881,15 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     // MARK: results
 
     func rebuild() {
-        sections = SearchEngine.sections(query: query, tab: tab, windows: app.windows.windows,
-                                         clips: app.clipboard.items, files: app.shelf.files, sessions: app.sessions.sessions)
+        sections = SearchEngine.sections(
+            query: query,
+            tab: tab,
+            clipFilter: clipFilter,
+            windows: app.windows.windows,
+            clips: app.clipboard.items,
+            files: app.shelf.files,
+            sessions: app.sessions.sessions
+        )
         flat = sections.flatMap(\.results)
         if selection >= flat.count { selection = max(0, flat.count - 1) }
     }
@@ -885,8 +915,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     private func columns(_ style: SectionStyle) -> Int {
         let width = targetSize(.open).width - 48
         switch style {
-        case .cards: return max(1, Int((width + 14) / (182 + 14)))
-        case .tiles: return max(1, Int((width + 12) / (118 + 12)))
+        case .cards: return max(1, Int((width + 14) / (196 + 14)))
+        case .sessionCards, .tiles: return 2
         case .rows: return 1
         }
     }
@@ -941,10 +971,11 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     private func handleKey(_ e: NSEvent) -> Bool {
         guard mode == .open, e.window === panel || holdActive else { return false }
         let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
+        let isFitHome = (tab == .fit && query.isEmpty)
         switch e.keyCode {
         case 53:                                              // esc
             light("esc")
-            if tab == .fit && !query.isEmpty {
+            if !query.isEmpty {
                 query = ""
             } else if tab == .fit && app.fit.showingMoreApps {
                 withAnimation(Theme.Motion.select) { app.fit.showingMoreApps = false }
@@ -954,20 +985,20 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
                 dismiss()
             }
             return true
-        case 49 where tab != .fit && query.isEmpty && f.isEmpty && selectedResult != nil: // space
+        case 49 where !isFitHome && query.isEmpty && f.isEmpty && selectedResult != nil: // space
             light("space")
             previewing.toggle(); return true
-        case 125 where tab != .fit: light("←↑↓→"); moveSpatial(.down); return true  // ↓
-        case 126 where tab != .fit: light("←↑↓→"); moveSpatial(.up); return true    // ↑
+        case 125 where !isFitHome: light("←↑↓→"); moveSpatial(.down); return true  // ↓
+        case 126 where !isFitHome: light("←↑↓→"); moveSpatial(.up); return true    // ↑
         // ←/→ only while the search box is empty (or keys are held), so they still move the text cursor.
-        case 124 where tab != .fit && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.right); return true
-        case 123 where tab != .fit && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.left); return true
-        case 48 where tab != .fit: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
-        case 36 where tab != .fit && f == .command, 76 where tab != .fit && f == .command:     // ⌘↩: the first smart action
+        case 124 where !isFitHome && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.right); return true
+        case 123 where !isFitHome && (holdActive || query.isEmpty): light("←↑↓→"); moveSpatial(.left); return true
+        case 48 where !isFitHome: light("←↑↓→"); move(f.contains(.shift) ? -1 : 1); return true // tab: straight through the list
+        case 36 where !isFitHome && f == .command, 76 where !isFitHome && f == .command:     // ⌘↩: the first smart action
             if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
             return true
-        case 36 where tab != .fit, 76 where tab != .fit: light("↩"); activateSelection(); return true // return
-        case 51 where tab != .fit && f == .command: removeSelection(); return true // ⌘⌫
+        case 36 where !isFitHome, 76 where !isFitHome: light("↩"); activateSelection(); return true // return
+        case 51 where !isFitHome && f == .command: removeSelection(); return true // ⌘⌫
         default: break
         }
         // G while holding the trigger keys, or ⌘G: grab text from the screen.
@@ -982,15 +1013,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         }
         guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
         switch ch {
-        case "1": withAnimation(Theme.Motion.select) { tab = .all }
-        case "2": withAnimation(Theme.Motion.select) { tab = .windows }
-        case "3": withAnimation(Theme.Motion.select) { tab = .clipboard }
-        case "4": withAnimation(Theme.Motion.select) { tab = .files }
-        case "5": if app.settings.fitEnabled { withAnimation(Theme.Motion.select) { tab = .fit } }
+        case "1": withAnimation(Theme.Motion.select) { tab = .windows }
+        case "2": withAnimation(Theme.Motion.select) { tab = .clipboard }
+        case "3": withAnimation(Theme.Motion.select) { tab = .files }
+        case "4": if app.settings.fitEnabled { withAnimation(Theme.Motion.select) { tab = .fit } }
         case "c":
             if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
             light("⌘C")
-            if tab == .fit {
+            if tab == .fit && query.isEmpty {
                 app.fit.copyOutputToClipboard()
             } else {
                 copySelection()
