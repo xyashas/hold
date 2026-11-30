@@ -688,8 +688,8 @@ private struct AskAssistantBubble: View {
                             .fixedSize(horizontal: false, vertical: true)
 
                         HStack(spacing: 8) {
-                            ActionChip(symbol: "arrow.clockwise", label: "Retry", prominent: true, action: onRetry)
-                            ActionChip(symbol: "gearshape", label: "Ask Settings", prominent: false, action: onOpenSettings)
+                            AskActionChip(symbol: "arrow.clockwise", label: "Retry", prominent: true, action: onRetry)
+                            AskActionChip(symbol: "gearshape", label: "Ask Settings", prominent: false, action: onOpenSettings)
                         }
                     }
                 }
@@ -726,14 +726,14 @@ private struct AskAssistantBubble: View {
 
                     if !message.isStreaming && !message.text.isEmpty {
                         HStack(spacing: 7) {
-                            ActionChip(
+                            AskActionChip(
                                 symbol: "arrow.turn.down.left",
                                 label: replaceLabel,
                                 keycap: "⌘↩",
                                 prominent: true,
                                 action: onPaste
                             )
-                            ActionChip(
+                            AskActionChip(
                                 symbol: copied ? "checkmark" : "doc.on.doc",
                                 label: copied ? "Copied" : "Copy",
                                 keycap: copied ? nil : "⌘C",
@@ -741,7 +741,7 @@ private struct AskAssistantBubble: View {
                                 successTint: copied,
                                 action: onCopy
                             )
-                            ActionChip(
+                            AskActionChip(
                                 symbol: "arrow.clockwise",
                                 label: "Retry",
                                 prominent: false,
@@ -885,7 +885,7 @@ private struct AskFormattedText: View {
     }
 }
 
-private struct ActionChip: View {
+private struct AskActionChip: View {
     let symbol: String
     let label: String
     var keycap: String? = nil
