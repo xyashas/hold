@@ -643,7 +643,11 @@ private struct FitAppGridCell: View {
             .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(hover ? Theme.cardHoverGradient : Theme.cardFill))
+                    .fill(
+                        selected
+                            ? AnyShapeStyle(Theme.selectionGradient)
+                            : (hover ? AnyShapeStyle(Theme.cardHoverGradient) : AnyShapeStyle(Theme.cardFill))
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
