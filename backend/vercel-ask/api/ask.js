@@ -13,10 +13,8 @@ export const config = {
 
 const FALLBACK_MODELS = [
   "gemini-3.8-flash",
-  "gemini-3.7-flash",
-  "gemini-3.6-flash",
-  "gemini-3.5-flash",
   "gemini-3.5-flash-lite",
+  "gemini-3.5-flash",
 ];
 const MAX_IMAGE_BASE64_CHARS = 4_500_000; // ~3.3 MB JPEG cap
 const MAX_PROMPT_CHARS = 8_000;
@@ -181,11 +179,19 @@ export default async function handler(req) {
       model
     )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
 
-    const res = await fetch(geminiURL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: requestPayload,
-    });
+    let res;
+    try {
+      res = await fetch(geminiURL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: requestPayload,
+        signal: AbortSignal.timeout(5500),
+      });
+    } catch {
+      lastStatus = 503;
+      lastErrText = `Model ${model} timed out`;
+      continue;
+    }
 
     if (res.ok && res.body) {
       upstream = res;
