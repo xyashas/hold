@@ -22,6 +22,21 @@ import ScreenCaptureKit
     nonisolated private static let frameMatchTolerance: CGFloat = 2.0
     private static let maxTrackedWindowIDs = 200
     nonisolated private static let axMessagingTimeout: Float = 0.5
+    nonisolated private static let sessionAXMessagingTimeout: Float = 0.25
+    nonisolated private static let sessionPerWindowTimeout: TimeInterval = 0.35
+
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+
+        func claim() -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            if done { return false }
+            done = true
+            return true
+        }
+    }
 
     nonisolated private static let excludedBundleIDs: Set<String> = [
         "com.apple.dock",
@@ -55,6 +70,8 @@ import ScreenCaptureKit
         let bundleID: String?
         let localizedName: String?
         let isRegular: Bool
+        let isHidden: Bool
+        let isTerminated: Bool
     }
 
     private struct WindowSnapshot {
@@ -389,10 +406,397 @@ import ScreenCaptureKit
             map[app.processIdentifier] = AppMetadata(
                 bundleID: app.bundleIdentifier,
                 localizedName: app.localizedName,
-                isRegular: app.activationPolicy == .regular
+                isRegular: app.activationPolicy == .regular,
+                isHidden: app.isHidden,
+                isTerminated: app.isTerminated
             )
         }
         return map
+    }
+
+    /// Screen frames converted to CoreGraphics global top-left coordinates.
+    private func snapshotScreenCGRects() -> [CGRect] {
+        guard let primaryHeight = NSScreen.screens.first?.frame.height else { return [] }
+        return NSScreen.screens.map { screen in
+            let f = screen.frame
+            return CGRect(
+                x: f.origin.x,
+                y: primaryHeight - f.maxY,
+                width: f.width,
+                height: f.height
+            )
+        }
+    }
+
+    // MARK: - Session Window Filtering & Hiding
+
+    /// Returns only real, visible, movable, standard windows currently on the active Space.
+    /// Excludes non-standard windows (popovers, sheets, dialogs, floating panels), invisible
+    /// windows, off-canvas windows, already-hidden apps, and off-space/minimized windows.
+    /// Preserves front-to-back z-order.
+    func fetchMovableOnScreenWindows() async -> [WindowInfo] {
+        let myPID = ProcessInfo.processInfo.processIdentifier
+        let myBundleID = Bundle.main.bundleIdentifier
+        let runningApps = snapshotRunningApps()
+        let screenRects = snapshotScreenCGRects()
+        let axTrusted = AXIsProcessTrusted()
+
+        return await Task.detached(priority: .userInitiated) {
+            let candidates = Self.fetchOnScreenCandidates(
+                myPID: myPID,
+                myBundleID: myBundleID,
+                runningApps: runningApps,
+                screenRects: screenRects
+            )
+            guard axTrusted, !candidates.isEmpty else {
+                return candidates
+            }
+            return await Self.filterStandardMovableWindowsWithAX(candidates)
+        }.value
+    }
+
+    /// Reliably hides the target windows (and any remaining visible regular apps) without
+    /// blocking the main thread. Processes apps/windows concurrently with per-window timeouts
+    /// and falls back from `NSRunningApplication.hide()` -> `kAXHiddenAttribute` ->
+    /// `kAXMinimizedAttribute` so slow or unresponsive apps never stall or get left behind.
+    func hideWindows(_ targets: [WindowInfo]) async {
+        let myPID = ProcessInfo.processInfo.processIdentifier
+
+        // Fast path on main actor: claim focus so macOS doesn't auto-activate & unhide the
+        // next app mid-hide, then issue the system-wide hideOtherApplications broadcast.
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.hideOtherApplications(nil)
+
+        var targetWindowsByPID: [pid_t: [WindowInfo]] = [:]
+        for w in targets where w.pid != myPID {
+            targetWindowsByPID[w.pid, default: []].append(w)
+        }
+
+        var candidatePIDs = Set(targetWindowsByPID.keys)
+        for app in NSWorkspace.shared.runningApplications {
+            let pid = app.processIdentifier
+            if app.activationPolicy == .regular, pid != myPID, !app.isTerminated, !app.isHidden {
+                candidatePIDs.insert(pid)
+            }
+        }
+
+        // Polite non-blocking hide request on each candidate app right away.
+        for pid in candidatePIDs {
+            if let app = NSRunningApplication(processIdentifier: pid), !app.isHidden, !app.isTerminated {
+                _ = app.hide()
+            }
+        }
+
+        guard !candidatePIDs.isEmpty else { return }
+
+        let axTrusted = AXIsProcessTrusted()
+        let pidsSnapshot = Array(candidatePIDs)
+        let windowsMap = targetWindowsByPID
+
+        // Give the fast-path system hide a short beat before checking for stragglers.
+        try? await Task.sleep(nanoseconds: 80_000_000)
+
+        await Task.detached(priority: .userInitiated) {
+            await withTaskGroup(of: Void.self) { group in
+                for pid in pidsSnapshot {
+                    let appWindows = windowsMap[pid] ?? []
+                    group.addTask {
+                        await Self.hideOrMinimizeApp(pid: pid, targetWindows: appWindows, axTrusted: axTrusted)
+                    }
+                }
+            }
+
+            // One quick verification sweep for any app macOS re-activated during the pass.
+            try? await Task.sleep(nanoseconds: 100_000_000)
+            await withTaskGroup(of: Void.self) { group in
+                for pid in pidsSnapshot {
+                    guard let app = NSRunningApplication(processIdentifier: pid),
+                          !app.isTerminated,
+                          !app.isHidden else {
+                        continue
+                    }
+                    let appWindows = windowsMap[pid] ?? []
+                    group.addTask {
+                        await Self.hideOrMinimizeApp(pid: pid, targetWindows: appWindows, axTrusted: axTrusted)
+                    }
+                }
+            }
+        }.value
+    }
+
+    private nonisolated static func runWithTimeout<T: Sendable>(
+        seconds: TimeInterval,
+        fallback: T,
+        work: @escaping @Sendable () -> T
+    ) async -> T {
+        await withCheckedContinuation { continuation in
+            let flag = OnceFlag()
+            let queue = DispatchQueue.global(qos: .userInitiated)
+            queue.async {
+                let result = work()
+                if flag.claim() {
+                    continuation.resume(returning: result)
+                }
+            }
+            queue.asyncAfter(deadline: .now() + seconds) {
+                if flag.claim() {
+                    continuation.resume(returning: fallback)
+                }
+            }
+        }
+    }
+
+    private nonisolated static func fetchOnScreenCandidates(
+        myPID: pid_t,
+        myBundleID: String?,
+        runningApps: [pid_t: AppMetadata],
+        screenRects: [CGRect]
+    ) -> [WindowInfo] {
+        guard let list = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return []
+        }
+
+        var result: [WindowInfo] = []
+        result.reserveCapacity(list.count)
+
+        for entry in list {
+            guard (entry[kCGWindowLayer as String] as? Int) == 0,
+                  let pid = entry[kCGWindowOwnerPID as String] as? pid_t,
+                  let windowID = entry[kCGWindowNumber as String] as? CGWindowID else {
+                continue
+            }
+
+            if let isOnscreen = entry[kCGWindowIsOnscreen as String] as? Bool, !isOnscreen {
+                continue
+            }
+
+            if let alpha = entry[kCGWindowAlpha as String] as? Double, alpha <= 0.01 {
+                continue
+            }
+
+            guard let meta = runningApps[pid],
+                  meta.isRegular,
+                  !meta.isHidden,
+                  !meta.isTerminated else {
+                continue
+            }
+
+            let ownerName = entry[kCGWindowOwnerName as String] as? String ?? ""
+            let bundleID = meta.bundleID
+            let appName = (meta.localizedName?.isEmpty == false ? meta.localizedName : nil) ?? ownerName
+
+            if isExcluded(pid: pid, bundleID: bundleID, appName: appName, myPID: myPID, myBundleID: myBundleID) {
+                continue
+            }
+
+            guard let boundsDict = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
+                  frame.width >= minWindowWidth,
+                  frame.height >= minWindowHeight,
+                  abs(frame.origin.x) < 10_000,
+                  abs(frame.origin.y) < 10_000 else {
+                continue
+            }
+
+            if !screenRects.isEmpty {
+                let visibleOnSomeScreen = screenRects.contains { screen in
+                    let intersection = screen.intersection(frame)
+                    return !intersection.isNull && intersection.width >= 40 && intersection.height >= 40
+                }
+                guard visibleOnSomeScreen else { continue }
+            }
+
+            let rawTitle = (entry[kCGWindowName as String] as? String ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let displayTitle = rawTitle.isEmpty ? appName : rawTitle
+            guard !displayTitle.isEmpty else { continue }
+
+            result.append(
+                WindowInfo(
+                    id: windowID,
+                    pid: pid,
+                    bundleID: bundleID,
+                    appName: appName,
+                    title: displayTitle,
+                    frame: frame
+                )
+            )
+        }
+
+        return result
+    }
+
+    /// Concurrently validates candidate windows per PID via Accessibility with per-app timeouts,
+    /// filtering out non-standard windows (popovers, sheets, floating panels, dialogs) and
+    /// already-minimized windows. Unresponsive apps fall back to keeping their CG candidates.
+    private nonisolated static func filterStandardMovableWindowsWithAX(_ candidates: [WindowInfo]) async -> [WindowInfo] {
+        let grouped = Dictionary(grouping: candidates, by: \.pid)
+        var rejectedIDs = Set<CGWindowID>()
+
+        await withTaskGroup(of: Set<CGWindowID>.self) { group in
+            for (pid, appCandidates) in grouped {
+                group.addTask {
+                    await runWithTimeout(seconds: sessionPerWindowTimeout, fallback: Set<CGWindowID>()) {
+                        Self.invalidWindowIDsWithAX(pid: pid, candidates: appCandidates)
+                    }
+                }
+            }
+            for await invalid in group {
+                rejectedIDs.formUnion(invalid)
+            }
+        }
+
+        guard !rejectedIDs.isEmpty else { return candidates }
+        return candidates.filter { !rejectedIDs.contains($0.id) }
+    }
+
+    private nonisolated static func invalidWindowIDsWithAX(pid: pid_t, candidates: [WindowInfo]) -> Set<CGWindowID> {
+        let appElement = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(appElement, sessionAXMessagingTimeout)
+
+        var value: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &value)
+        guard status == .success, let axWindows = value as? [AXUIElement], !axWindows.isEmpty else {
+            return []
+        }
+
+        // Snapshot AX metadata for this app's windows once so we don't repeat IPC per candidate.
+        struct AXWindowMeta {
+            let title: String?
+            let frame: CGRect?
+            let role: String?
+            let subrole: String?
+            let minimized: Bool
+        }
+
+        var metas: [AXWindowMeta] = []
+        metas.reserveCapacity(axWindows.count)
+        for ax in axWindows {
+            AXUIElementSetMessagingTimeout(ax, sessionAXMessagingTimeout)
+            metas.append(
+                AXWindowMeta(
+                    title: axStringAttribute(ax, kAXTitleAttribute as CFString),
+                    frame: axFrame(ax),
+                    role: axStringAttribute(ax, kAXRoleAttribute as CFString),
+                    subrole: axStringAttribute(ax, kAXSubroleAttribute as CFString),
+                    minimized: isMinimized(ax)
+                )
+            )
+        }
+
+        var invalid = Set<CGWindowID>()
+        for candidate in candidates {
+            let match = metas.first(where: { framesMatch($0.frame, candidate.frame) })
+                ?? metas.first(where: { $0.title == candidate.title })
+            guard let match else { continue }
+
+            if match.minimized {
+                invalid.insert(candidate.id)
+                continue
+            }
+            if let role = match.role, role != (kAXWindowRole as String) {
+                invalid.insert(candidate.id)
+                continue
+            }
+            if let subrole = match.subrole, subrole != (kAXStandardWindowSubrole as String) {
+                invalid.insert(candidate.id)
+                continue
+            }
+        }
+        return invalid
+    }
+
+    private nonisolated static func hideOrMinimizeApp(
+        pid: pid_t,
+        targetWindows: [WindowInfo],
+        axTrusted: Bool
+    ) async {
+        guard let app = NSRunningApplication(processIdentifier: pid),
+              !app.isTerminated else {
+            return
+        }
+        if app.isHidden { return }
+
+        // 1. Polite hide via NSRunningApplication.
+        let hid = app.hide()
+        if hid, app.isHidden { return }
+
+        guard axTrusted else { return }
+
+        // 2. Accessibility kAXHiddenAttribute with timeout.
+        let axHidden = await runWithTimeout(seconds: sessionPerWindowTimeout, fallback: false) {
+            let appElement = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(appElement, sessionAXMessagingTimeout)
+            return AXUIElementSetAttributeValue(
+                appElement,
+                kAXHiddenAttribute as CFString,
+                true as CFTypeRef
+            ) == .success
+        }
+
+        if axHidden {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            if NSRunningApplication(processIdentifier: pid)?.isHidden == true {
+                return
+            }
+        }
+
+        // 3. Reliable fallback: minimize target windows concurrently with per-window timeouts
+        // so an app that refuses hide() never gets left behind on screen.
+        if !targetWindows.isEmpty {
+            await withTaskGroup(of: Void.self) { group in
+                for target in targetWindows {
+                    group.addTask {
+                        _ = await runWithTimeout(seconds: sessionPerWindowTimeout, fallback: false) {
+                            Self.minimizeWindowWithAX(target)
+                        }
+                    }
+                }
+            }
+        } else {
+            _ = await runWithTimeout(seconds: sessionPerWindowTimeout, fallback: false) {
+                Self.minimizeAllStandardWindowsWithAX(pid: pid)
+            }
+        }
+    }
+
+    private nonisolated static func minimizeWindowWithAX(_ target: WindowInfo) -> Bool {
+        let appElement = AXUIElementCreateApplication(target.pid)
+        AXUIElementSetMessagingTimeout(appElement, sessionAXMessagingTimeout)
+        guard let axWindow = findMatchingAXWindow(in: appElement, for: target) else {
+            return false
+        }
+        AXUIElementSetMessagingTimeout(axWindow, sessionAXMessagingTimeout)
+        return AXUIElementSetAttributeValue(
+            axWindow,
+            kAXMinimizedAttribute as CFString,
+            true as CFTypeRef
+        ) == .success
+    }
+
+    private nonisolated static func minimizeAllStandardWindowsWithAX(pid: pid_t) -> Bool {
+        let appElement = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(appElement, sessionAXMessagingTimeout)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &value) == .success,
+              let axWindows = value as? [AXUIElement] else {
+            return false
+        }
+        var minimizedAny = false
+        for axWindow in axWindows {
+            AXUIElementSetMessagingTimeout(axWindow, sessionAXMessagingTimeout)
+            if let subrole = axStringAttribute(axWindow, kAXSubroleAttribute as CFString),
+               subrole != (kAXStandardWindowSubrole as String) {
+                continue
+            }
+            if AXUIElementSetAttributeValue(axWindow, kAXMinimizedAttribute as CFString, true as CFTypeRef) == .success {
+                minimizedAny = true
+            }
+        }
+        return minimizedAny
     }
 
     // MARK: - Window Discovery (Off Main Actor)

@@ -115,6 +115,8 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     private var movedDuringHold = false
     private var previousApp: NSRunningApplication?
     private var primed = false
+    /// In-flight lock preventing overlapping save/restore session animations from competing.
+    private var isSessionTransitionInFlight = false
 
     init(app: AppState) {
         self.app = app
@@ -435,20 +437,21 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
 
     /// ⌘S saves every open window and tab as a session; ⌘⇧S also clears the desktop.
     func saveSession(clear: Bool) {
+        guard !isSessionTransitionInFlight else { return }
+        isSessionTransitionInFlight = true
         light("⌘S")
         Feel.engage()
         if mode == .open { dismiss(restoreFocus: !clear) }
         Task { [weak self] in
             guard let self else { return }
+            defer { self.isSessionTransitionInFlight = false }
             var saved: WindowSession?
             if clear {
                 saved = await self.saveAndSuck()
             } else {
-                await self.app.windows.refresh()
-                let me = Bundle.main.bundleIdentifier
-                let wins = self.app.windows.windows.filter { $0.bundleID != me }
+                let wins = await self.app.windows.fetchMovableOnScreenWindows()
                 var snaps: [CGWindowID: CGImage] = [:]
-                if Permissions.hasScreenRecording {
+                if Permissions.hasScreenRecording, !wins.isEmpty {
                     for s in await SuckIntoNotch.capture(wins) { snaps[s.windowID] = s.image }
                 }
                 saved = await self.app.sessions.saveCurrent(from: self.app.windows, prefetched: wins, snapshots: snaps)
@@ -464,29 +467,49 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     }
 
     /// Save & Clear Desktop with the windows pulled into the notch.
-    /// Order matters: list + snapshot the windows, cover them with the snapshots, hide the
-    /// real apps underneath (so nothing flickers), then save documents and tabs while the
-    /// snapshots fly. Without Screen Recording (or with Reduce Motion) it just clears.
+    /// Strict Capture → Render → Hide order:
+    /// 1. Filter to real, movable, on-screen windows and capture their snapshots up front.
+    /// 2. Render the notch animation overlay and wait for its first frame to present on screen.
+    /// 3. Hide/minimize underlying windows off the main thread (concurrently, with per-window
+    ///    timeouts and fallbacks) only once the overlay is covering them, while saving metadata.
     private func saveAndSuck() async -> WindowSession? {
-        await app.windows.refresh()
-        let me = Bundle.main.bundleIdentifier
-        let wins = app.windows.windows.filter { $0.bundleID != me }
+        let wins = await app.windows.fetchMovableOnScreenWindows()
         guard !wins.isEmpty else { return nil }
 
+        // 1. Capture snapshots BEFORE hiding or minimizing any real window.
         var shots: [SuckIntoNotch.Shot] = []
         if Permissions.hasScreenRecording && !Theme.Motion.reduce {
             shots = await SuckIntoNotch.capture(wins)
         }
-        let animation = Task { @MainActor [weak self] in
-            await SuckIntoNotch.play(shots) { self?.gulp() }
-        }
-        // Give the overlay a frame to land before the real windows go.
-        try? await Task.sleep(nanoseconds: 40_000_000)
-        SessionStore.clearDesktop()
+
         var snaps: [CGWindowID: CGImage] = [:]
         for s in shots { snaps[s.windowID] = s.image }
+
+        // 2 & 3. Render overlay first frame -> hide real windows underneath -> animate into notch.
+        var hideTask: Task<Void, Never>?
+        let startHiding: @MainActor () -> Void = { [weak self] in
+            guard let self, hideTask == nil else { return }
+            hideTask = Task { [weak self] in
+                await self?.app.windows.hideWindows(wins)
+            }
+        }
+
+        let animation = Task { @MainActor [weak self] in
+            await SuckIntoNotch.play(
+                shots,
+                onFirstFrameRendered: startHiding,
+                onSwallow: { self?.gulp() }
+            )
+        }
+
+        // Save session metadata (documents & browser tabs) while the animation runs.
         let saved = await app.sessions.saveCurrent(from: app.windows, prefetched: wins, snapshots: snaps)
         await animation.value
+        if let hideTask {
+            await hideTask.value
+        } else {
+            await app.windows.hideWindows(wins)
+        }
         return saved
     }
 
@@ -494,8 +517,11 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit 
     /// come back underneath just as they land. Hidden apps return instantly, so the snapshots
     /// dissolve quickly; apps that have to launch get a longer hand-over.
     private func restoreWithAnimation(_ s: WindowSession) {
+        guard !isSessionTransitionInFlight else { return }
+        isSessionTransitionInFlight = true
         Task { [weak self] in
             guard let self else { return }
+            defer { self.isSessionTransitionInFlight = false }
             var shots: [SuckIntoNotch.Shot] = []
             if !Theme.Motion.reduce { shots = await self.app.sessions.shots(for: s) }
             let warm = self.app.sessions.allRunning(s)

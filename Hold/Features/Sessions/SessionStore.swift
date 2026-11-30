@@ -142,41 +142,39 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
 
     /// Saves, then hides every app in the session so the desktop is clear.
     func saveAndClear(from windowService: WindowService) async -> WindowSession? {
-        guard let s = await saveCurrent(from: windowService) else { return nil }
-        Self.clearDesktop()
+        let wins = await windowService.fetchMovableOnScreenWindows()
+        guard let s = await saveCurrent(from: windowService, prefetched: wins) else { return nil }
+        await windowService.hideWindows(wins)
         return s
     }
 
-    /// Hides every app's windows, reliably.
-    ///
-    /// Hiding the app you're in makes macOS activate the next one, and activating an app
-    /// un-hides it, so a plain loop of `hide()` leaves a random few windows behind. Instead
-    /// Hold takes focus itself first (it has no windows to show), hides everything, then
-    /// checks a few times and re-hides any app that popped back, through Accessibility if
-    /// `hide()` was refused.
+    /// Hides every regular app's windows without blocking the main thread.
     static func clearDesktop() {
-        // One system call, the same as ⌥⌘H from Hold: everything else hides at once, so no
-        // app gets re-activated (and un-hidden) halfway through. Then a few checks for stragglers.
         NSApp.activate(ignoringOtherApps: true)
         NSApp.hideOtherApplications(nil)
-        after(0.25) { hidePass(1) }
-    }
-
-    private static func hidePass(_ attempt: Int) {
         let me = getpid()
-        let visible = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0.processIdentifier != me && !$0.isTerminated && !$0.isHidden
-        }
-        guard !visible.isEmpty else { return }
-        for app in visible {
-            // First try the polite way; on later passes (or if refused) set the hidden flag directly.
-            let hid = app.hide()
-            if !hid || attempt > 0, Permissions.hasAccessibility {
-                AXUIElementSetAttributeValue(AXUIElementCreateApplication(app.processIdentifier),
-                                             kAXHiddenAttribute as CFString, kCFBooleanTrue)
+        let pids = NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.processIdentifier != me && !$0.isTerminated && !$0.isHidden }
+            .map(\.processIdentifier)
+        guard !pids.isEmpty else { return }
+        let axTrusted = Permissions.hasAccessibility
+        Task.detached(priority: .userInitiated) {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            await withTaskGroup(of: Void.self) { group in
+                for pid in pids {
+                    group.addTask {
+                        guard let app = NSRunningApplication(processIdentifier: pid),
+                              !app.isTerminated, !app.isHidden else { return }
+                        let hid = app.hide()
+                        if !hid, axTrusted {
+                            let appEl = AXUIElementCreateApplication(pid)
+                            AXUIElementSetMessagingTimeout(appEl, 0.25)
+                            AXUIElementSetAttributeValue(appEl, kAXHiddenAttribute as CFString, true as CFTypeRef)
+                        }
+                    }
+                }
             }
         }
-        if attempt < 5 { after(0.18) { hidePass(attempt + 1) } }
     }
 
     // MARK: restoring
@@ -324,6 +322,13 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
     }
 
     private nonisolated static func move(_ ax: AXUIElement, to frame: CGRect) {
+        AXUIElementSetMessagingTimeout(ax, 0.25)
+        // Un-minimize if this window was hidden via the kAXMinimizedAttribute fallback.
+        var minimizedRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(ax, kAXMinimizedAttribute as CFString, &minimizedRef) == .success,
+           let isMinimized = minimizedRef as? Bool, isMinimized {
+            AXUIElementSetAttributeValue(ax, kAXMinimizedAttribute as CFString, false as CFTypeRef)
+        }
         var origin = frame.origin
         var size = frame.size
         if let p = AXValueCreate(.cgPoint, &origin) { AXUIElementSetAttributeValue(ax, kAXPositionAttribute as CFString, p) }

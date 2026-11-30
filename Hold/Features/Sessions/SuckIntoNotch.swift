@@ -112,7 +112,7 @@ enum SuckIntoNotch {
             layer.frame = local
             layer.contents = s.image
             layer.contentsGravity = .resize
-            layer.contentsScale = 2
+            layer.contentsScale = o.screen.backingScaleFactor
             layer.cornerRadius = 10
             layer.cornerCurve = .continuous
             layer.masksToBounds = true
@@ -163,18 +163,46 @@ enum SuckIntoNotch {
 
     private static func frames() async { try? await Task.sleep(nanoseconds: 34_000_000) }
 
+    /// Ensures the overlay's initial static snapshot layers have been committed to Core Animation
+    /// and presented on screen before underlying real windows are hidden.
+    @MainActor private static func waitForFirstFrame(on stage: Stage) async {
+        CATransaction.flush()
+        for o in stage.overlays {
+            o.window.displayIfNeeded()
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async {
+                continuation.resume()
+            }
+        }
+        // Let WindowServer composite the presented overlay frame (~2 display refreshes at 60Hz)
+        // so hiding real windows underneath cannot cause a blank-frame flicker.
+        await frames()
+    }
+
     // MARK: in: into the notch
 
-    /// Shows the snapshots immediately (call before hiding the apps), pulls them into the
-    /// notch, calls `onSwallow` as the last one goes in, then cleans up.
-    @MainActor static func play(_ shots: [Shot], onSwallow: @escaping @MainActor () -> Void) async {
-        guard !shots.isEmpty else { return }
+    /// Shows the snapshots immediately, waits until the overlay has rendered its first frame,
+    /// invokes `onFirstFrameRendered` (where the caller hides the real windows underneath),
+    /// pulls the snapshots into the notch, calls `onSwallow` as the last one goes in, then cleans up.
+    @MainActor static func play(
+        _ shots: [Shot],
+        onFirstFrameRendered: (@MainActor () -> Void)? = nil,
+        onSwallow: @escaping @MainActor () -> Void
+    ) async {
+        guard !shots.isEmpty else {
+            onFirstFrameRendered?()
+            return
+        }
         let stage = makeStage()
         let flights = place(shots, on: stage, visible: true).sorted { $0.distance < $1.distance }
-        // Let the images reach the GPU before anything moves, so frame one doesn't hitch.
-        await frames()
+        // Wait for the overlay's first frame to render on screen before hiding real windows.
+        await waitForFirstFrame(on: stage)
+        onFirstFrameRendered?()
 
-        let start = CACurrentMediaTime() + 0.02
+        // Brief beat so the fast-path hide clears the real windows underneath the opaque snapshots
+        // before the snapshots begin shrinking and moving toward the notch.
+        let start = CACurrentMediaTime() + 0.03
         let suction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.75, 0.25)
         var last: CFTimeInterval = 0
         for (i, f) in flights.enumerated() {
