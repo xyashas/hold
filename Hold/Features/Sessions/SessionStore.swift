@@ -90,9 +90,18 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
 
         let keys = wins.map { ($0.id, $0.pid, $0.title) }
         let browsers = Set(wins.compactMap(\.bundleID)).filter { Browsers.kind(for: $0) != nil }
-        var docs: [CGWindowID: String] = [:]
-        if Permissions.hasAccessibility { docs = await Task.detached { Self.documents(for: keys) }.value }
-        let tabs = await Task.detached { Browsers.readTabs(of: Array(browsers)) }.value
+        let hasAX = Permissions.hasAccessibility
+
+        // Read AX document URLs and browser tabs in parallel off the main actor with tight per-app timeouts.
+        let docsTask = Task.detached(priority: .userInitiated) {
+            hasAX ? await Self.documents(for: keys) : [:]
+        }
+        let tabsTask = Task.detached(priority: .userInitiated) {
+            await Browsers.readTabs(of: Array(browsers))
+        }
+
+        let docs = await docsTask.value
+        let tabs = await tabsTask.value
 
         let sid = UUID()
         var toWrite: [(CGImage, URL)] = []
@@ -105,13 +114,23 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
             }
             return sw
         }
+
+        // Write snapshot JPEGs concurrently before returning so an immediate restore always has them.
+        if !toWrite.isEmpty {
+            let writes = toWrite
+            await Task.detached(priority: .userInitiated) {
+                await withTaskGroup(of: Void.self) { group in
+                    for (img, url) in writes {
+                        group.addTask { Self.writeJPEG(img, to: url) }
+                    }
+                }
+            }.value
+        }
+
         let session = WindowSession(id: sid, name: name ?? Self.defaultName(for: wins.map(\.appName)),
                                     windows: windows, browserWindows: tabs)
         sessions.insert(session, at: 0)
         persist()
-        if !toWrite.isEmpty {
-            Task.detached(priority: .utility) { for (img, url) in toWrite { Self.writeJPEG(img, to: url) } }
-        }
         return session
     }
 
@@ -183,6 +202,7 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
         let ws = NSWorkspace.shared
         let byApp = Dictionary(grouping: s.windows.filter { $0.bundleID != nil }, by: { $0.bundleID! })
 
+        var runningPIDs: [pid_t] = []
         for (bundleID, windows) in byApp {
             guard let appURL = ws.urlForApplication(withBundleIdentifier: bundleID) else { continue }
             let docs = windows.compactMap { $0.document.flatMap(URL.init(string:)) }.filter(\.isFileURL)
@@ -190,7 +210,10 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
             let cfg = NSWorkspace.OpenConfiguration()
             cfg.activates = false
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
-            running?.unhide()
+            if let running {
+                running.unhide()
+                runningPIDs.append(running.processIdentifier)
+            }
             if !docs.isEmpty {
                 ws.open(docs, withApplicationAt: appURL, configuration: cfg, completionHandler: nil)
             } else if running == nil, Browsers.kind(for: bundleID) == nil {
@@ -198,15 +221,24 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
             }
         }
 
+        // Immediately un-minimize any windows that were hidden via the kAXMinimizedAttribute fallback
+        // so they appear right underneath the landing restore animation.
+        if !runningPIDs.isEmpty {
+            let pids = runningPIDs
+            Task.detached(priority: .userInitiated) {
+                await WindowService.unminimizeWindows(for: pids)
+            }
+        }
+
         // Tabs: skip anything already open, so restoring twice doesn't duplicate.
         let browserWindows = s.browserWindows
         Task.detached {
-            Browsers.reopen(browserWindows)
+            await Browsers.reopen(browserWindows)
         }
 
         // Put windows back where they were once the apps have had a moment to open them.
         let plan: [(String, [SessionWindow])] = byApp.map { ($0.key, $0.value) }
-        for delay in [1.6, 4.0] {
+        for delay in [0.45, 1.8] {
             after(delay) {
                 let targets: [(pid_t, [SessionWindow])] = plan.compactMap { bundleID, wins in
                     NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first.map { ($0.processIdentifier, wins) }
@@ -292,17 +324,29 @@ struct WindowSession: Identifiable, Codable, Equatable, Hashable {
         return value as? String
     }
 
-    /// Which document each window shows, matched by title.
-    private nonisolated static func documents(for keys: [(CGWindowID, pid_t, String)]) -> [CGWindowID: String] {
-        var out: [CGWindowID: String] = [:]
-        for (pid, list) in Dictionary(grouping: keys, by: { $0.1 }) {
-            for ax in axWindows(pid) {
-                guard let doc = axString(ax, kAXDocumentAttribute as String), let title = axString(ax, kAXTitleAttribute as String),
-                      let match = list.first(where: { $0.2 == title }) else { continue }
-                out[match.0] = doc
+    /// Which document each window shows, matched by title, queried concurrently per PID.
+    private nonisolated static func documents(for keys: [(CGWindowID, pid_t, String)]) async -> [CGWindowID: String] {
+        let grouped = Dictionary(grouping: keys, by: { $0.1 })
+        return await withTaskGroup(of: [CGWindowID: String].self) { group in
+            for (pid, list) in grouped {
+                group.addTask {
+                    var local: [CGWindowID: String] = [:]
+                    for ax in axWindows(pid) {
+                        AXUIElementSetMessagingTimeout(ax, 0.25)
+                        guard let doc = axString(ax, kAXDocumentAttribute as String),
+                              let title = axString(ax, kAXTitleAttribute as String),
+                              let match = list.first(where: { $0.2 == title }) else { continue }
+                        local[match.0] = doc
+                    }
+                    return local
+                }
             }
+            var out: [CGWindowID: String] = [:]
+            for await part in group {
+                for (k, v) in part { out[k] = v }
+            }
+            return out
         }
-        return out
     }
 
     /// Moves and resizes each app's windows back. Same title wins; the rest pair up in order.
@@ -351,49 +395,57 @@ enum Browsers {
         }
     }
 
-    /// Every window's tabs, for each running browser given.
-    static func readTabs(of bundleIDs: [String]) -> [BrowserWindowTabs] {
-        var out: [BrowserWindowTabs] = []
-        for id in bundleIDs {
-            guard let kind = kind(for: id) else { continue }
-            let titleProp = kind == .safari ? "name" : "title"
-            let script = """
-            set TB to ASCII character 9
-            set NL to ASCII character 10
-            set out to ""
-            tell application id "\(id)"
-                repeat with w in windows
-                    try
-                        repeat with t in tabs of w
+    /// Every window's tabs, for each running browser given, read concurrently.
+    static func readTabs(of bundleIDs: [String]) async -> [BrowserWindowTabs] {
+        guard !bundleIDs.isEmpty else { return [] }
+        return await withTaskGroup(of: [BrowserWindowTabs].self) { group in
+            for id in bundleIDs {
+                guard let kind = kind(for: id) else { continue }
+                group.addTask {
+                    let titleProp = kind == .safari ? "name" : "title"
+                    let script = """
+                    set TB to ASCII character 9
+                    set NL to ASCII character 10
+                    set out to ""
+                    tell application id "\(id)"
+                        repeat with w in windows
                             try
-                                set out to out & (URL of t as text) & TB & (\(titleProp) of t as text) & NL
+                                repeat with t in tabs of w
+                                    try
+                                        set out to out & (URL of t as text) & TB & (\(titleProp) of t as text) & NL
+                                    end try
+                                end repeat
                             end try
+                            set out to out & "@@" & NL
                         end repeat
-                    end try
-                    set out to out & "@@" & NL
-                end repeat
-            end tell
-            return out
-            """
-            guard let text = osascript(script) else { continue }
-            for block in text.components(separatedBy: "@@\n") {
-                let tabs: [SessionTab] = block.split(separator: "\n").compactMap { line in
-                    let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-                    guard let u = parts.first, u.hasPrefix("http") || u.hasPrefix("file:") else { return nil }
-                    return SessionTab(url: u, title: parts.count > 1 ? parts[1] : u)
+                    end tell
+                    return out
+                    """
+                    guard let text = osascript(script) else { return [] }
+                    var local: [BrowserWindowTabs] = []
+                    for block in text.components(separatedBy: "@@\n") {
+                        let tabs: [SessionTab] = block.split(separator: "\n").compactMap { line in
+                            let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+                            guard let u = parts.first, u.hasPrefix("http") || u.hasPrefix("file:") else { return nil }
+                            return SessionTab(url: u, title: parts.count > 1 ? parts[1] : u)
+                        }
+                        if !tabs.isEmpty { local.append(BrowserWindowTabs(bundleID: id, tabs: tabs)) }
+                    }
+                    return local
                 }
-                if !tabs.isEmpty { out.append(BrowserWindowTabs(bundleID: id, tabs: tabs)) }
             }
+            var out: [BrowserWindowTabs] = []
+            for await part in group { out.append(contentsOf: part) }
+            return out
         }
-        return out
     }
 
     /// Reopens saved browser windows with their tabs, skipping tabs that are already open.
-    static func reopen(_ windows: [BrowserWindowTabs]) {
+    static func reopen(_ windows: [BrowserWindowTabs]) async {
         guard !windows.isEmpty else { return }
         let ids = Array(Set(windows.map(\.bundleID)))
         let running = Set(ids.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0).isEmpty })
-        let openNow = Set(readTabs(of: Array(running)).flatMap { $0.tabs.map(\.url) })
+        let openNow = Set(await readTabs(of: Array(running)).flatMap { $0.tabs.map(\.url) })
 
         for w in windows {
             let urls = w.tabs.map(\.url).filter { !openNow.contains($0) }
@@ -446,7 +498,7 @@ enum Browsers {
         p.standardOutput = out
         p.standardError = Pipe()
         do { try p.run() } catch { return nil }
-        let deadline = Date().addingTimeInterval(6)
+        let deadline = Date().addingTimeInterval(2.5)
         while p.isRunning && Date() < deadline { usleep(20_000) }
         if p.isRunning { p.terminate(); return nil }
         guard p.terminationStatus == 0 else { return nil }

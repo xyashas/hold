@@ -610,13 +610,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         isSessionTransitionInFlight = true
         light("⌘S")
         Feel.engage()
-        if mode == .open { dismiss(restoreFocus: !clear) }
+        let wasOpen = (mode == .open)
+        if wasOpen { dismiss(restoreFocus: !clear) }
         Task { [weak self] in
             guard let self else { return }
             defer { self.isSessionTransitionInFlight = false }
             var saved: WindowSession?
             if clear {
-                saved = await self.saveAndSuck()
+                saved = await self.saveAndSuck(wasOpen: wasOpen)
             } else {
                 let wins = await self.app.windows.fetchMovableOnScreenWindows()
                 var snaps: [CGWindowID: CGImage] = [:]
@@ -636,12 +637,19 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     }
 
     /// Save & Clear Desktop with the windows pulled into the notch.
-    /// Strict Capture → Render → Hide order:
+    /// Strict flicker-free pipeline:
     /// 1. Filter to real, movable, on-screen windows and capture their snapshots up front.
-    /// 2. Render the notch animation overlay and wait for its first frame to present on screen.
-    /// 3. Hide/minimize underlying windows off the main thread (concurrently, with per-window
-    ///    timeouts and fallbacks) only once the overlay is covering them, while saving metadata.
-    private func saveAndSuck() async -> WindowSession? {
+    /// 2. Start saving session metadata (documents & browser tabs) BEFORE hiding so hidden
+    ///    apps never refuse AX / AppleScript queries.
+    /// 3. Render opaque 1:1 snapshots over the real windows and wait for the first frame.
+    /// 4. Hide/minimize ALL real windows underneath the stationary snapshots (verifying against
+    ///    actual on-screen CGWindowList windows with a 420ms cover budget).
+    /// 5. Only once the desktop underneath is clean, glide every snapshot smoothly into the notch.
+    private func saveAndSuck(wasOpen: Bool) async -> WindowSession? {
+        if wasOpen {
+            try? await Task.sleep(nanoseconds: 140_000_000)
+        }
+
         let wins = await app.windows.fetchMovableOnScreenWindows()
         guard !wins.isEmpty else { return nil }
 
@@ -654,31 +662,42 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         var snaps: [CGWindowID: CGImage] = [:]
         for s in shots { snaps[s.windowID] = s.image }
 
-        // 2 & 3. Render overlay first frame -> hide real windows underneath -> animate into notch.
-        var hideTask: Task<Void, Never>?
-        let startHiding: @MainActor () -> Void = { [weak self] in
-            guard let self, hideTask == nil else { return }
-            hideTask = Task { [weak self] in
-                await self?.app.windows.hideWindows(wins)
-            }
+        // 2. Kick off session save right away while apps are still visible & responsive.
+        let saveTask = Task { @MainActor [weak self] () -> WindowSession? in
+            guard let self else { return nil }
+            return await self.app.sessions.saveCurrent(from: self.app.windows, prefetched: wins, snapshots: snaps)
         }
 
-        let animation = Task { @MainActor [weak self] in
-            await SuckIntoNotch.play(
-                shots,
-                onFirstFrameRendered: startHiding,
-                onSwallow: { self?.gulp() }
-            )
-        }
+        // 3 & 4 & 5. Cover -> Hide underneath -> Glide smoothly into the notch.
+        var fullHideTask: Task<Void, Never>?
+        await SuckIntoNotch.play(
+            shots,
+            onFirstFrameRendered: { [weak self] in
+                guard let self else { return }
+                let task = Task { [weak self] in
+                    await self?.app.windows.hideWindows(wins)
+                }
+                fullHideTask = task
+                // Wait up to 420ms while the opaque cover holds steady so real windows vanish
+                // completely BEFORE the snapshots begin moving (zero flicker, never stalls).
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask { await task.value }
+                    group.addTask { try? await Task.sleep(nanoseconds: 420_000_000) }
+                    _ = await group.next()
+                    group.cancelAll()
+                }
+            },
+            onSwallow: { [weak self] in self?.gulp() }
+        )
 
-        // Save session metadata (documents & browser tabs) while the animation runs.
-        let saved = await app.sessions.saveCurrent(from: app.windows, prefetched: wins, snapshots: snaps)
-        await animation.value
-        if let hideTask {
-            await hideTask.value
+        if let fullHideTask {
+            await fullHideTask.value
         } else {
             await app.windows.hideWindows(wins)
         }
+
+        let saved = await saveTask.value
+        await app.windows.refresh()
         return saved
     }
 
