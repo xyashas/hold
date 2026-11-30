@@ -35,6 +35,7 @@ import SwiftUI
         AskPrompts.quickActions(
             bundleID: context?.bundleID,
             appName: context?.appName,
+            windowTitle: context?.windowTitle,
             hasSelection: includeSelection && (context?.hasSelection ?? false),
             hasImage: includeScreen && (context?.hasImage ?? false)
         )
@@ -87,11 +88,21 @@ import SwiftUI
     }
 
     /// Called when the user switches to the Ask tab inside an already-open panel.
-    /// Captures fresh context automatically if none is loaded yet.
+    /// Automatically captures fresh context if none is loaded yet, or if the user switched
+    /// windows/tabs since the last capture (and isn't mid-conversation).
     func ensureContextForTab() {
         focusComposer()
-        guard context == nil, !isCapturing else { return }
+        guard !isCapturing, !isStreaming else { return }
         let preferredApp = app.notch.lastExternalApp
+        let needsRefresh: Bool = {
+            guard let existing = context else { return true }
+            if !messages.isEmpty { return false }
+            let appChanged = preferredApp?.bundleIdentifier != nil && preferredApp?.bundleIdentifier != existing.bundleID
+            let stale = Date().timeIntervalSince(existing.capturedAt) > 2.5
+            return appChanged || stale
+        }()
+        guard needsRefresh else { return }
+
         let excluded = app.settings.excludedBundleIDs
         let clipText = latestClipboardText()
         isCapturing = true

@@ -139,10 +139,11 @@ enum AskPrompts {
     - If something in the screenshot is too blurry or cropped to read reliably, say so briefly instead of guessing.
     """
 
-    /// Returns 4 tailored 1-click actions matching the active app and available context.
+    /// Returns 4 tailored 1-click actions matching the active app, browser tab title, and available context.
     static func quickActions(
         bundleID: String?,
         appName: String?,
+        windowTitle: String? = nil,
         hasSelection: Bool,
         hasImage: Bool
     ) -> [AskQuickAction] {
@@ -186,8 +187,9 @@ enum AskPrompts {
 
         let id = (bundleID ?? "").lowercased()
         let name = (appName ?? "").lowercased()
+        let title = (windowTitle ?? "").lowercased()
 
-        if isCodingApp(bundleID: id, appName: name) {
+        if isCodingApp(bundleID: id, appName: name, windowTitle: title) {
             return [
                 AskQuickAction(
                     id: "code-error",
@@ -224,7 +226,7 @@ enum AskPrompts {
             ]
         }
 
-        if isMessagingApp(bundleID: id, appName: name) {
+        if isMessagingApp(bundleID: id, appName: name, windowTitle: title) {
             return [
                 AskQuickAction(
                     id: "msg-reply",
@@ -261,7 +263,7 @@ enum AskPrompts {
             ]
         }
 
-        if isDesignApp(bundleID: id, appName: name) {
+        if isDesignApp(bundleID: id, appName: name, windowTitle: title) {
             return [
                 AskQuickAction(
                     id: "design-critique",
@@ -335,28 +337,48 @@ enum AskPrompts {
         ]
     }
 
-    static func isCodingApp(bundleID: String, appName: String) -> Bool {
+    static func isCodingApp(bundleID: String, appName: String, windowTitle: String = "") -> Bool {
         let codeTokens = [
             "xcode", "vscode", "visual studio", "cursor", "zed", "terminal",
             "iterm", "ghostty", "warp", "jetbrains", "intellij", "pycharm",
             "webstorm", "sublime", "neovim", "windsurf", "nova", "alacritty",
         ]
-        return codeTokens.contains { bundleID.contains($0) || appName.contains($0) }
+        if codeTokens.contains(where: { bundleID.contains($0) || appName.contains($0) }) {
+            return true
+        }
+        let webCodeTokens = [
+            "terminal", "bash", "shell", "console", "github", "gitlab", "stack overflow",
+            "stackoverflow", "replit", "codesandbox", "codepen", "leetcode", "hackerrank",
+            "jupyter", "colab", "playground", "compiler", "gdb", "ide", "localhost:",
+            "vercel", "supabase", "cloudflare", "aws console",
+        ]
+        return webCodeTokens.contains { windowTitle.contains($0) }
     }
 
-    static func isMessagingApp(bundleID: String, appName: String) -> Bool {
+    static func isMessagingApp(bundleID: String, appName: String, windowTitle: String = "") -> Bool {
         let msgTokens = [
             "mail", "slack", "discord", "messages", "whatsapp", "telegram",
             "signal", "spark", "mimestream", "superhuman", "outlook", "teams", "linear",
         ]
-        return msgTokens.contains { bundleID.contains($0) || appName.contains($0) }
+        if msgTokens.contains(where: { bundleID.contains($0) || appName.contains($0) }) {
+            return true
+        }
+        let webMsgTokens = [
+            "gmail", "inbox", "slack", "discord", "whatsapp", "telegram",
+            "outlook", "messenger", "direct messages", "mail -", "— mail",
+        ]
+        return webMsgTokens.contains { windowTitle.contains($0) }
     }
 
-    static func isDesignApp(bundleID: String, appName: String) -> Bool {
+    static func isDesignApp(bundleID: String, appName: String, windowTitle: String = "") -> Bool {
         let designTokens = [
             "figma", "sketch", "framer", "keynote", "illustrator", "photoshop", "canva", "pixelmator",
         ]
-        return designTokens.contains { bundleID.contains($0) || appName.contains($0) }
+        if designTokens.contains(where: { bundleID.contains($0) || appName.contains($0) }) {
+            return true
+        }
+        let webDesignTokens = ["figma", "canva", "framer", "miro", "excalidraw", "dribbble"]
+        return webDesignTokens.contains { windowTitle.contains($0) }
     }
 
     /// Detects whether a global search query looks like a natural question meant for Ask.

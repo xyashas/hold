@@ -90,6 +90,35 @@ final class AskTests: XCTestCase {
         XCTAssertEqual(actions.first?.id, "design-critique")
     }
 
+    func testBrowserTabWebAppDetection() {
+        let onlineTerminal = AskPrompts.quickActions(
+            bundleID: "com.google.Chrome",
+            appName: "Google Chrome",
+            windowTitle: "Online Linux Terminal - Webminal",
+            hasSelection: false,
+            hasImage: true
+        )
+        XCTAssertEqual(onlineTerminal.first?.id, "code-error")
+
+        let webGmail = AskPrompts.quickActions(
+            bundleID: "com.apple.Safari",
+            appName: "Safari",
+            windowTitle: "Inbox (3) - Gmail",
+            hasSelection: false,
+            hasImage: true
+        )
+        XCTAssertEqual(webGmail.first?.id, "msg-reply")
+
+        let webFigma = AskPrompts.quickActions(
+            bundleID: "company.thebrowser.Browser",
+            appName: "Arc",
+            windowTitle: "Hold Launch Deck – Figma",
+            hasSelection: false,
+            hasImage: true
+        )
+        XCTAssertEqual(webFigma.first?.id, "design-critique")
+    }
+
     // MARK: - Privacy & context sanitization
 
     func testExcludedAppNeverIncludesScreenshot() {
