@@ -15,15 +15,19 @@ const FALLBACK_MODELS = [
   "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.5-flash",
+  "gemini-3.7-flash",
+  "gemini-3.6-flash",
 ];
 const MAX_IMAGE_BASE64_CHARS = 4_500_000; // ~3.3 MB JPEG cap
 const MAX_PROMPT_CHARS = 8_000;
 const MAX_CONTEXT_CHARS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const RATE_LIMIT_MAX_REQUESTS = 60;
+const MODEL_COOLDOWN_MS = 60 * 1000; // Skip 429/503 models for 60s so responses stay instant
 
-// Per-isolate soft rate-limit bucket (pair with Upstash / Vercel KV at scale if needed).
+// Per-isolate soft rate-limit bucket & model cooldown map.
 const buckets = new Map();
+const cooledUntil = new Map();
 
 function checkRateLimit(key) {
   const now = Date.now();
@@ -157,9 +161,16 @@ export default async function handler(req) {
   }
   contents.push({ role: "user", parts: currentParts });
 
-  const modelsToTry = process.env.GEMINI_MODEL
+  const baseModels = process.env.GEMINI_MODEL
     ? [process.env.GEMINI_MODEL, ...FALLBACK_MODELS.filter((m) => m !== process.env.GEMINI_MODEL)]
     : FALLBACK_MODELS;
+
+  // Put healthy models first, cooled (recently 429/503) models at the end.
+  const now = Date.now();
+  const modelsToTry = [
+    ...baseModels.filter((m) => (cooledUntil.get(m) || 0) <= now),
+    ...baseModels.filter((m) => (cooledUntil.get(m) || 0) > now),
+  ];
 
   const requestPayload = JSON.stringify({
     system_instruction: { parts: [{ text: systemPrompt }] },
@@ -171,10 +182,14 @@ export default async function handler(req) {
   });
 
   let upstream = null;
+  let usedModel = "";
   let lastStatus = 502;
   let lastErrText = "";
+  const attemptTrace = [];
 
-  for (const model of modelsToTry) {
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const model = modelsToTry[i];
+    const timeoutMs = i === 0 ? 8000 : 5000;
     const geminiURL = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
     )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
@@ -185,34 +200,45 @@ export default async function handler(req) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: requestPayload,
-        signal: AbortSignal.timeout(5500),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       lastStatus = 503;
       lastErrText = `Model ${model} timed out`;
+      attemptTrace.push(`${model}:timeout`);
+      cooledUntil.set(model, Date.now() + MODEL_COOLDOWN_MS);
       continue;
     }
 
     if (res.ok && res.body) {
       upstream = res;
+      usedModel = model;
+      cooledUntil.delete(model);
       break;
     }
 
     lastStatus = res.status;
     lastErrText = await res.text().catch(() => "");
-    // Automatically fall over to the next Flash model on high demand (503) or model deprecation (404).
-    if (res.status !== 503 && res.status !== 404) {
-      break;
+    attemptTrace.push(`${model}:${res.status}`);
+
+    // Fail over across models on rate limit (429), high demand (503), or deprecation (404).
+    if (res.status === 429 || res.status === 503 || res.status === 404) {
+      cooledUntil.set(model, Date.now() + (res.status === 404 ? 10 * 60 * 1000 : MODEL_COOLDOWN_MS));
+      continue;
     }
+    break;
   }
 
   if (!upstream || !upstream.body) {
     const status = lastStatus === 429 ? 429 : 502;
     return jsonError(
       status,
-      status === 429 || lastStatus === 503
+      status === 429
+        ? "Hold Cloud's Gemini API key hit its free-tier rate limit. Wait a minute, add billing in Google AI Studio, or switch to Local Ollama in Settings."
+        : lastStatus === 503
         ? "Hold Cloud is briefly busy. Please try again in a few seconds."
-        : `Upstream AI error (${lastStatus}). ${lastErrText.slice(0, 180)}`
+        : `Upstream AI error (${lastStatus}). ${lastErrText.slice(0, 180)}`,
+      { "X-Hold-Ask-Debug": attemptTrace.join(",") }
     );
   }
 
@@ -277,6 +303,7 @@ export default async function handler(req) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       "Access-Control-Allow-Origin": "*",
+      "X-Hold-Ask-Model": usedModel,
     },
   });
 }
