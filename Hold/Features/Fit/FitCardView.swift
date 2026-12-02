@@ -51,6 +51,9 @@ struct FitScreenView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(.vertical, 14)
+        .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
+            handleDrop(providers)
+        }
         .onChange(of: isDone) { _, done in
             guard done, !Theme.Motion.reduce else { return }
             pulseRing = false
@@ -114,9 +117,6 @@ struct FitScreenView: View {
                 }
                 .padding(12)
             }
-        }
-        .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
-            handleDrop(providers)
         }
         .animation(Theme.Motion.select, value: dropTargeted)
     }
@@ -608,7 +608,7 @@ struct FitScreenView: View {
 
     private func handleSelectPreset(_ preset: FitPreset) {
         if fit.sourceURL == nil {
-            fit.pickFile()
+            fit.pickFile(preferredPreset: preset)
             return
         }
         if !trimmedQuery.isEmpty { onClearQuery() }
@@ -619,7 +619,8 @@ struct FitScreenView: View {
         let cleaned = customMBText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
         guard let val = Double(cleaned), val > 0 else { return }
         if fit.sourceURL == nil {
-            fit.pickFile()
+            customMBText = ""
+            fit.pickFile(preferredPreset: FitPreset.custom(mb: val))
             return
         }
         customMBText = ""
@@ -628,7 +629,7 @@ struct FitScreenView: View {
 
     private func dragProvider() -> NSItemProvider {
         guard let url = fit.outputURL ?? fit.sourceURL else { return NSItemProvider() }
-        return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        return NSItemProvider(object: url as NSURL)
     }
 
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {

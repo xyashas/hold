@@ -393,8 +393,7 @@ struct PanelView: View {
                             fit.selectPreset(preset)
                             c.openFit()
                         } else {
-                            c.openFit()
-                            fit.pickFile()
+                            fit.pickFile(preferredPreset: preset)
                         }
                     }
                 }

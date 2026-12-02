@@ -84,16 +84,20 @@ enum FitState: Equatable {
     }
 
     /// Picks a file using Finder's open sheet and loads it straight into Fit.
-    func pickFile() {
+    /// When `preferredPreset` is provided (e.g. clicking Discord before picking a file),
+    /// starts fitting for that exact app immediately after selection.
+    func pickFile(preferredPreset: FitPreset? = nil) {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
-        panel.title = "Choose a file to Fit"
-        panel.prompt = "Select"
+        panel.title = preferredPreset.map { "Choose a file to Fit for \($0.name)" } ?? "Choose a file to Fit"
+        panel.prompt = preferredPreset == nil ? "Select" : "Fit"
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         if panel.runModal() == .OK, let url = panel.url {
-            start(with: url)
+            start(with: url, preferredPreset: preferredPreset)
+        } else {
+            app.notch.openFit()
         }
     }
 

@@ -502,9 +502,10 @@ import ScreenCaptureKit
             }
         }
 
-        // 1. Fast path on main actor: claim focus, hide background regular apps FIRST so
-        // hiding the frontmost app doesn't bounce activation onto another regular app.
+        // 1. Fast atomic path on main actor: claim focus and hide every other app at once
+        // (same system call as ⌥⌘H from Hold), then follow up on any regular apps still visible.
         NSApp.activate(ignoringOtherApps: true)
+        NSApp.hideOtherApplications(nil)
         for pid in candidatePIDs where pid != frontmostPID {
             if let app = NSRunningApplication(processIdentifier: pid), !app.isHidden, !app.isTerminated {
                 _ = app.hide()
@@ -515,7 +516,6 @@ import ScreenCaptureKit
            !frontApp.isHidden, !frontApp.isTerminated {
             _ = frontApp.hide()
         }
-        NSApp.hideOtherApplications(nil)
 
         guard !candidatePIDs.isEmpty else { return }
 

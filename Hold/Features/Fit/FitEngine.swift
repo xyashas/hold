@@ -146,9 +146,9 @@ enum FitEngine {
             throw NSError(domain: "app.hold.Fit", code: 10, userInfo: [NSLocalizedDescriptionKey: "Couldn\u{2019}t decode image."])
         }
 
-        let hasAlpha = imageHasAlpha(cgImage)
+        let hasTransparency = imageHasRealTransparency(cgImage)
         let heicSupported = supportsType(UTType.heic.identifier)
-        let targetUTType: UTType = (hasAlpha && heicSupported) ? .heic : .jpeg
+        let targetUTType: UTType = (hasTransparency && heicSupported) ? .heic : .jpeg
         let outExt = targetUTType == .heic ? "heic" : "jpg"
 
         onProgress(FitProgress(phase: "Tuning quality\u{2026}", currentBytes: originalBytes, fraction: 0.18))
@@ -196,7 +196,7 @@ enum FitEngine {
             let outURL = makeOutputURL(for: sourceURL, extension: outExt)
             try data.write(to: outURL, options: .atomic)
             onProgress(FitProgress(phase: "Done", currentBytes: Int64(data.count), fraction: 1.0))
-            let note = hasAlpha && targetUTType == .heic ? "HEIC · kept transparency" : "Same look"
+            let note = hasTransparency && targetUTType == .heic ? "HEIC · kept transparency" : "Same look"
             return .fitted(outputURL: outURL, originalBytes: originalBytes, finalBytes: Int64(data.count), note: note)
         }
 
@@ -235,7 +235,7 @@ enum FitEngine {
                 let outURL = makeOutputURL(for: sourceURL, extension: outExt)
                 try data.write(to: outURL, options: .atomic)
                 onProgress(FitProgress(phase: "Done", currentBytes: Int64(data.count), fraction: 1.0))
-                let note = hasAlpha && targetUTType == .heic ? "\(scaled.width)×\(scaled.height) HEIC" : "\(scaled.width)×\(scaled.height)"
+                let note = hasTransparency && targetUTType == .heic ? "\(scaled.width)×\(scaled.height) HEIC" : "\(scaled.width)×\(scaled.height)"
                 return .fitted(outputURL: outURL, originalBytes: originalBytes, finalBytes: Int64(data.count), note: note)
             }
         }
@@ -256,13 +256,35 @@ enum FitEngine {
         )
     }
 
-    private static func imageHasAlpha(_ image: CGImage) -> Bool {
+    /// Samples the alpha channel on a tiny 32×32 grid so opaque macOS PNG screenshots
+    /// (which carry an unused alpha channel) get fast, universal JPEG compression while
+    /// genuine transparent logos/cutouts preserve transparency via HEIC.
+    private static func imageHasRealTransparency(_ image: CGImage) -> Bool {
         switch image.alphaInfo {
         case .first, .last, .premultipliedFirst, .premultipliedLast:
-            return true
+            break
         default:
             return false
         }
+        let sampleSize = 32
+        var pixels = [UInt8](repeating: 255, count: sampleSize * sampleSize * 4)
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: &pixels,
+            width: sampleSize,
+            height: sampleSize,
+            bitsPerComponent: 8,
+            bytesPerRow: sampleSize * 4,
+            space: cs,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return false
+        }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: sampleSize, height: sampleSize))
+        for i in stride(from: 3, to: pixels.count, by: 4) {
+            if pixels[i] < 248 { return true }
+        }
+        return false
     }
 
     private static func supportsType(_ identifier: String) -> Bool {
@@ -324,7 +346,7 @@ enum FitEngine {
         let targetH = max(160, Int((rawH * scale / 2).rounded()) * 2)
         let displayH = Int((abs(naturalSize.applying(transform).height) * scale).rounded())
 
-        onProgress(FitProgress(phase: "Encoding HEVC \(displayH)p\u{2026}", currentBytes: originalBytes, fraction: 0.1))
+        onProgress(FitProgress(phase: "Encoding MP4 \(displayH)p\u{2026}", currentBytes: originalBytes, fraction: 0.1))
 
         do {
             try await transcodeVideo(
@@ -332,6 +354,7 @@ enum FitEngine {
                 videoTrack: videoTrack,
                 transform: transform,
                 duration: duration,
+                fps: fps,
                 outputURL: outURL,
                 width: targetW,
                 height: targetH,
@@ -342,10 +365,54 @@ enum FitEngine {
                 onProgress: onProgress
             )
 
-            let finalBytes = fileSize(of: outURL)
+            var finalBytes = fileSize(of: outURL)
+            var finalDisplayH = displayH
+            var finalScale = scale
+
+            // If hardware VBR overshot the target limit, run a fast corrective second pass
+            // scaled down by the measured overshoot ratio so Discord / Gmail limits reliably land under target.
+            if finalBytes > targetBytes && finalBytes > 0 {
+                let ratio = (Double(targetBytes) / Double(finalBytes)) * 0.78
+                let retryBps = max(120_000, Int(Double(videoBps) * ratio))
+                let retryScale = min(scale * 0.82, FitMath.recommendedVideoScale(bitrate: retryBps, width: rawW, height: rawH, fps: fps))
+                let retryW = max(160, Int((rawW * retryScale / 2).rounded()) * 2)
+                let retryH = max(160, Int((rawH * retryScale / 2).rounded()) * 2)
+                let retryDisplayH = Int((abs(naturalSize.applying(transform).height) * retryScale).rounded())
+                let retryURL = makeOutputURL(for: sourceURL, extension: "mp4")
+                try? FileManager.default.removeItem(at: retryURL)
+
+                onProgress(FitProgress(phase: "Tightening to \(limitLabel)\u{2026}", currentBytes: finalBytes, fraction: 0.65))
+                if (try? await transcodeVideo(
+                    asset: asset,
+                    videoTrack: videoTrack,
+                    transform: transform,
+                    duration: duration,
+                    fps: fps,
+                    outputURL: retryURL,
+                    width: retryW,
+                    height: retryH,
+                    videoBitrate: retryBps,
+                    audioBitrate: min(audioBps, 64_000),
+                    originalBytes: finalBytes,
+                    targetBytes: targetBytes,
+                    onProgress: onProgress
+                )) != nil {
+                    let retryBytes = fileSize(of: retryURL)
+                    if retryBytes > 0 && retryBytes < finalBytes {
+                        try? FileManager.default.removeItem(at: outURL)
+                        try? FileManager.default.moveItem(at: retryURL, to: outURL)
+                        finalBytes = retryBytes
+                        finalDisplayH = retryDisplayH
+                        finalScale = retryScale
+                    } else {
+                        try? FileManager.default.removeItem(at: retryURL)
+                    }
+                }
+            }
+
             if finalBytes > 0 && finalBytes <= targetBytes {
                 onProgress(FitProgress(phase: "Done", currentBytes: finalBytes, fraction: 1.0))
-                let note = scale < 0.99 ? "HEVC · \(displayH)p" : "HEVC · Same resolution"
+                let note = finalScale < 0.99 ? "MP4 · \(finalDisplayH)p" : "MP4 · Same resolution"
                 return .fitted(outputURL: outURL, originalBytes: originalBytes, finalBytes: finalBytes, note: note)
             }
             if finalBytes > 0 && finalBytes < originalBytes {
@@ -388,6 +455,7 @@ enum FitEngine {
         videoTrack: AVAssetTrack,
         transform: CGAffineTransform,
         duration: Double,
+        fps: Double,
         outputURL: URL,
         width: Int,
         height: Int,
@@ -411,13 +479,15 @@ enum FitEngine {
         }
         reader.add(videoOutput)
 
-        let codec: AVVideoCodecType = .hevc
         let videoWriterSettings: [String: Any] = [
-            AVVideoCodecKey: codec,
+            AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
+            AVVideoScalingModeKey: AVVideoScalingModeResizeAspectFill,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: videoBitrate
+                AVVideoAverageBitRateKey: videoBitrate,
+                AVVideoMaxKeyFrameIntervalKey: Int(max(30, fps * 2)),
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             ]
         ]
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: videoWriterSettings)

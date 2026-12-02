@@ -737,16 +737,28 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     /// 5. Only once the desktop underneath is clean, glide every snapshot smoothly into the notch.
     private func saveAndSuck(wasOpen: Bool) async -> WindowSession? {
         if wasOpen {
-            try? await Task.sleep(nanoseconds: 140_000_000)
+            try? await Task.sleep(nanoseconds: 110_000_000)
         }
 
-        let wins = await app.windows.fetchMovableOnScreenWindows()
+        var wins = await app.windows.fetchMovableOnScreenWindows()
+        if wins.isEmpty {
+            await app.windows.refresh()
+            let me = Bundle.main.bundleIdentifier
+            wins = app.windows.windows.filter { $0.bundleID != me }
+        }
         guard !wins.isEmpty else { return nil }
 
-        // 1. Capture snapshots BEFORE hiding or minimizing any real window.
+        // 1. Capture snapshots BEFORE hiding any real window.
+        //    If Screen Recording isn't granted yet (e.g. right after updating Hold), still
+        //    render sleek obsidian window cards so the curved notch suction animation plays.
         var shots: [SuckIntoNotch.Shot] = []
-        if Permissions.hasScreenRecording && !Theme.Motion.reduce {
-            shots = await SuckIntoNotch.capture(wins)
+        if !Theme.Motion.reduce {
+            if Permissions.hasScreenRecording {
+                shots = await SuckIntoNotch.capture(wins)
+            }
+            if shots.isEmpty {
+                shots = SuckIntoNotch.fallbackShots(wins)
+            }
         }
 
         var snaps: [CGWindowID: CGImage] = [:]
@@ -758,24 +770,16 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             return await self.app.sessions.saveCurrent(from: self.app.windows, prefetched: wins, snapshots: snaps)
         }
 
-        // 3 & 4 & 5. Cover -> Hide underneath -> Glide smoothly into the notch.
+        // 3. Cover 1:1 -> atomically hide real windows underneath -> glide smoothly into the notch.
         var fullHideTask: Task<Void, Never>?
         await SuckIntoNotch.play(
             shots,
             onFirstFrameRendered: { [weak self] in
                 guard let self else { return }
-                let task = Task<Void, Never> { [weak self] in
+                SessionStore.clearDesktop()
+                fullHideTask = Task<Void, Never> { [weak self] in
                     guard let self else { return }
                     await self.app.windows.hideWindows(wins)
-                }
-                fullHideTask = task
-                // Wait up to 420ms while the opaque cover holds steady so real windows vanish
-                // completely BEFORE the snapshots begin moving (zero flicker, never stalls).
-                await withTaskGroup(of: Void.self) { group in
-                    group.addTask { await task.value }
-                    group.addTask { try? await Task.sleep(nanoseconds: 420_000_000) }
-                    _ = await group.next()
-                    group.cancelAll()
                 }
             },
             onSwallow: { [weak self] in self?.gulp() }
@@ -784,6 +788,7 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         if let fullHideTask {
             await fullHideTask.value
         } else {
+            SessionStore.clearDesktop()
             await app.windows.hideWindows(wins)
         }
 
