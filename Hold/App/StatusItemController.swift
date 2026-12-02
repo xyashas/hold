@@ -38,6 +38,10 @@ import AppKit
         add(menu, "Save Window Session", #selector(saveSession))
         add(menu, "Save Session & Clear Desktop", #selector(saveAndClear))
         menu.addItem(.separator())
+        let hideItem = NSMenuItem(title: "Hide from Screen Share", action: #selector(toggleHideFromCapture), keyEquivalent: "")
+        hideItem.target = self
+        hideItem.state = app.settings.hideFromScreenCapture ? .on : .off
+        menu.addItem(hideItem)
         add(menu, "Clear Clipboard History…", #selector(clearHistory))
         add(menu, "Settings…", #selector(openSettings), key: ",")
         add(menu, "Welcome & Permissions…", #selector(openWelcome))
@@ -64,6 +68,16 @@ import AppKit
 
     @objc private func saveSession() { app.notch.saveSession(clear: false) }
     @objc private func saveAndClear() { app.notch.saveSession(clear: true) }
+    @objc private func toggleHideFromCapture() {
+        app.settings.hideFromScreenCapture.toggle()
+        let hidden = app.settings.hideFromScreenCapture
+        app.notch.showNotice(
+            title: hidden ? "Hidden from screen share" : "Visible for recording",
+            detail: hidden ? "Hold won\u{2019}t appear on Zoom, Meet, or recordings" : "Hold will now show up in QuickTime & screen recordings",
+            symbol: hidden ? "eye.slash.fill" : "record.circle",
+            style: .success
+        )
+    }
 
     @objc private func fitFile() {
         NSApp.activate(ignoringOtherApps: true)

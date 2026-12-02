@@ -206,6 +206,12 @@ struct SettingsView: View {
                 }
                 cardDivider
                 toggleRow(
+                    title: "Hide from screen share & recording",
+                    detail: "Stay invisible on Zoom, Meet, and screen recordings. Turn off briefly to record Hold demos.",
+                    isOn: $settings.hideFromScreenCapture
+                )
+                cardDivider
+                toggleRow(
                     title: "Launch at login",
                     detail: "Start Hold automatically when you log in to your Mac.",
                     isOn: $settings.launchAtLogin

@@ -70,6 +70,8 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
     @Published var askOllamaURL: String { didSet { d.set(askOllamaURL, forKey: "askOllamaURL") } }
     /// Optional explicit Ollama model name (empty = auto-pick first installed vision/chat model).
     @Published var askOllamaModel: String { didSet { d.set(askOllamaModel, forKey: "askOllamaModel") } }
+    /// Keep Hold's notch panel and overlays invisible to Zoom/Meet screen shares and screen recordings. On by default.
+    @Published var hideFromScreenCapture: Bool { didSet { d.set(hideFromScreenCapture, forKey: "hideFromScreenCapture") } }
     @Published var launchAtLogin: Bool {
         didSet {
             do {
@@ -102,6 +104,7 @@ enum TriggerKeys: String, CaseIterable, Identifiable, Codable {
         }
         askOllamaURL = d.string(forKey: "askOllamaURL") ?? AskPrompts.defaultOllamaURL
         askOllamaModel = d.string(forKey: "askOllamaModel") ?? ""
+        hideFromScreenCapture = d.object(forKey: "hideFromScreenCapture") as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 }

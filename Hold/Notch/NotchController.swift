@@ -167,6 +167,13 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
         panel.contentView = host
+        panel.sharingType = app.settings.hideFromScreenCapture ? .none : .readOnly
+        app.settings.$hideFromScreenCapture
+            .receive(on: RunLoop.main)
+            .sink { [weak self] hide in
+                self?.panel.sharingType = hide ? .none : .readOnly
+            }
+            .store(in: &bag)
 
         resetToNotch()
         placeHotZone()

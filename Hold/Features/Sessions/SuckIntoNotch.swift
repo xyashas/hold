@@ -140,7 +140,7 @@ enum SuckIntoNotch {
             w.hidesOnDeactivate = false
             w.animationBehavior = .none
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-            w.sharingType = .none
+            w.sharingType = AppSettings.shared.hideFromScreenCapture ? .none : .readOnly
             let v = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
             v.wantsLayer = true
             w.contentView = v

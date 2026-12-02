@@ -23,7 +23,7 @@ final class GrabOverlayWindow: NSPanel {
         animationBehavior = .none
         acceptsMouseMovedEvents = true
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        sharingType = .none
+        sharingType = AppSettings.shared.hideFromScreenCapture ? .none : .readOnly
         contentView = selection
         setFrame(frame, display: false)
     }
