@@ -80,16 +80,7 @@ import AppKit
     }
 
     @objc private func fitFile() {
-        NSApp.activate(ignoringOtherApps: true)
-        let panel = NSOpenPanel()
-        panel.title = "Choose a file to Fit"
-        panel.prompt = "Fit"
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
-            app.fit.start(with: url)
-        }
+        app.fit.pickFile()
     }
 
     @objc private func grabText() {

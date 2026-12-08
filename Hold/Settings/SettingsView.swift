@@ -7,6 +7,11 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var clipboard: ClipboardStore
+    var onShowOnboarding: (() -> Void)? = nil
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+    }
 
     private enum Tab: String, CaseIterable, Identifiable {
         case general = "General"
@@ -224,6 +229,26 @@ struct SettingsView: View {
                 )
             }
             .background(settingsCardBackground)
+
+            HStack {
+                Text("Hold v\(appVersion)")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.label3)
+                Spacer()
+                if let onShowOnboarding {
+                    Button {
+                        Feel.soft()
+                        onShowOnboarding()
+                    } label: {
+                        Text("Welcome & Setup…")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(Theme.accentTop)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 2)
         }
     }
 
@@ -557,7 +582,11 @@ struct SettingsView: View {
                     detail: "Paste back, paste in order, window actions, and the hold gesture.",
                     granted: hasAccessibility
                 ) {
-                    Permissions.openAccessibilitySettings()
+                    if hasAccessibility {
+                        Permissions.openAccessibilitySettings()
+                    } else {
+                        Permissions.requestAndOpenAccessibility()
+                    }
                 }
                 cardDivider
                 permissionRow(
@@ -565,7 +594,11 @@ struct SettingsView: View {
                     detail: "Live window previews, Grab OCR, Ask Your Screen, and window session snapshots.",
                     granted: hasScreenRecording
                 ) {
-                    Permissions.openScreenRecordingSettings()
+                    if hasScreenRecording {
+                        Permissions.openScreenRecordingSettings()
+                    } else {
+                        Permissions.requestAndOpenScreenRecording()
+                    }
                 }
             }
             .background(settingsCardBackground)

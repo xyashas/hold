@@ -38,15 +38,24 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project Hold.xcodeproj -scheme Hold -destination 'platform=macOS' \
-            -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO test 2>&1 | tail -40
+            -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO test 2>&1 | tail -50
 
-      - name: Zip app
-        run: ditto -c -k --keepParent build/Build/Products/Release/Hold.app Hold.app.zip
+      - name: Package app (.zip & .dmg)
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Build/Products/Release/Hold.app/Contents/Info.plist)
+          ditto -c -k --keepParent build/Build/Products/Release/Hold.app "Hold-${VERSION}.app.zip"
+          bash scripts/make_dmg.sh build/Build/Products/Release/Hold.app "Hold-${VERSION}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hold-dmg
+          path: Hold-*.dmg
+          retention-days: 30
 
       - uses: actions/upload-artifact@v4
         with:
           name: Hold-app
-          path: Hold.app.zip
+          path: Hold-*.app.zip
           retention-days: 14
 
       - name: Upload build log

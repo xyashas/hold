@@ -410,7 +410,17 @@ import SwiftUI
         app.monitor.ignore(changeCount: pb.changeCount)
         Feel.engage()
         app.notch.dismiss(restoreFocus: true)
-        guard Permissions.hasAccessibility else { return }
+        guard Permissions.hasAccessibility else {
+            after(0.18) { [weak self] in
+                self?.app.notch.showNotice(
+                    title: "Answer copied",
+                    detail: "Press ⌘V to paste — or allow Accessibility for 1-click paste",
+                    symbol: "doc.on.clipboard.fill",
+                    style: .success
+                )
+            }
+            return
+        }
         after(0.14) { KeySender.commandV() }
     }
 

@@ -28,6 +28,26 @@ import os
         logger.info("Requested Screen Recording permission (granted: \(granted, privacy: .public))")
     }
 
+    /// Prompts Accessibility and opens System Settings right to the Accessibility pane.
+    static func requestAndOpenAccessibility() {
+        promptAccessibility()
+        if !hasAccessibility {
+            openAccessibilitySettings()
+        }
+    }
+
+    /// Requests Screen Recording (registering Hold in Privacy & Security) and opens the pane
+    /// directly so repeated clicks never appear unresponsive on macOS 14/15+.
+    static func requestAndOpenScreenRecording() {
+        let granted = CGRequestScreenCaptureAccess()
+        logger.info("Requested Screen Recording permission (granted: \(granted, privacy: .public))")
+        if !granted {
+            after(0.15) {
+                openScreenRecordingSettings()
+            }
+        }
+    }
+
     static func openAccessibilitySettings() {
         openSettings(
             primary: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",

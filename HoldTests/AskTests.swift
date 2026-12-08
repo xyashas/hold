@@ -148,7 +148,43 @@ final class AskTests: XCTestCase {
         XCTAssertTrue(AskPrompts.looksLikeQuestion("why is this failing?"))
         XCTAssertTrue(AskPrompts.looksLikeQuestion("explain this error"))
         XCTAssertTrue(AskPrompts.looksLikeQuestion("summarize this page"))
+        XCTAssertTrue(AskPrompts.looksLikeQuestion("ask what this means"))
+        XCTAssertFalse(AskPrompts.looksLikeQuestion("a?"))
         XCTAssertFalse(AskPrompts.looksLikeQuestion("slack"))
         XCTAssertFalse(AskPrompts.looksLikeQuestion("25mb"))
+    }
+
+    func testSSEEdgeCasesAndMalformedLines() {
+        XCTAssertEqual(AskStreamParser.parseSSELine("data: {not-valid-json"), .ignore)
+        XCTAssertEqual(AskStreamParser.parseSSELine("event: ping"), .ignore)
+        XCTAssertEqual(
+            AskStreamParser.parseSSELine(#"data: {"error":{"message":"Quota exceeded"}}"#),
+            .error("Quota exceeded")
+        )
+        XCTAssertEqual(
+            AskStreamParser.parseSSELine(#"data: {"done":true}"#),
+            .done
+        )
+        XCTAssertEqual(
+            AskStreamParser.parseSSELine(#"data: {"delta":""}"#),
+            .ignore
+        )
+    }
+
+    func testContextDisplayTitleAndWordCount() {
+        let withTitle = AskContext(appName: "Xcode", windowTitle: "NotchController.swift", selectedText: "let x = 1\nlet y = 2")
+        XCTAssertEqual(withTitle.displayTitle, "NotchController.swift")
+        XCTAssertEqual(withTitle.selectionWordCount, 8)
+
+        let appOnly = AskContext(appName: "Safari", windowTitle: "   ")
+        XCTAssertEqual(appOnly.displayTitle, "Safari")
+
+        let fallback = AskContext(appName: nil, windowTitle: nil, sourceLabel: "Active window")
+        XCTAssertEqual(fallback.displayTitle, "Active window")
+    }
+
+    func testDefaultEndpointUsesLiveHTTPSProxy() {
+        XCTAssertTrue(AskPrompts.defaultEndpoint.hasPrefix("https://"))
+        XCTAssertTrue(AskPrompts.defaultEndpoint.contains("hold-vercel-ask.vercel.app/api/ask"))
     }
 }

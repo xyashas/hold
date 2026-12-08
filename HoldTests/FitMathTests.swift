@@ -132,7 +132,48 @@ final class FitMathTests: XCTestCase {
         XCTAssertEqual(FitMath.formattedSize(9_600_000), "9.6 MB")
         XCTAssertEqual(FitMath.formattedSize(840_000), "840 KB")
         XCTAssertEqual(FitMath.formattedSize(1_500_000_000), "1.50 GB")
+        XCTAssertEqual(FitMath.formattedSize(0), "0 B")
+        XCTAssertEqual(FitMath.formattedSize(-42), "0 B")
+        XCTAssertEqual(FitMath.formattedSize(999), "999 B")
         XCTAssertEqual(FitMath.savingsPercent(original: 50_000_000, final: 10_000_000), 80)
         XCTAssertEqual(FitMath.savingsPercent(original: 10_000_000, final: 10_000_000), 0)
+        XCTAssertEqual(FitMath.savingsPercent(original: 0, final: 1_000), 0)
+        XCTAssertEqual(FitMath.savingsPercent(original: 10_000, final: 12_000), 0)
+        XCTAssertEqual(FitMath.savingsPercent(original: 100_000_000, final: 1), 99)
+    }
+
+    func testCustomPresetClampingAndFormatting() {
+        let tooSmall = FitPreset.custom(mb: 0.1)
+        XCTAssertEqual(tooSmall.limitMB, 0.5)
+        XCTAssertEqual(tooSmall.shortLimit, "0.5 MB")
+
+        let tooBig = FitPreset.custom(mb: 9999)
+        XCTAssertEqual(tooBig.limitMB, 4096)
+
+        let exact = FitPreset.custom(mb: 15)
+        XCTAssertEqual(exact.shortLimit, "15 MB")
+        XCTAssertEqual(exact.limitBytes, 15_000_000)
+
+        let fractional = FitPreset.custom(mb: 7.5)
+        XCTAssertEqual(fractional.shortLimit, "7.5 MB")
+        XCTAssertEqual(fractional.limitBytes, 7_500_000)
+    }
+
+    func testFeaturedAndMorePresetsPartitionAllPresetsCleanly() {
+        let featuredIDs = Set(FitPreset.featured.map(\.id))
+        let moreIDs = Set(FitPreset.morePresets.map(\.id))
+        let allIDs = Set(FitPreset.all.map(\.id))
+
+        XCTAssertEqual(FitPreset.featured.count, 7)
+        XCTAssertTrue(featuredIDs.isDisjoint(with: moreIDs))
+        XCTAssertEqual(featuredIDs.union(moreIDs), allIDs)
+    }
+
+    func testAudioBitrateTiersAndInvalidVideoGuards() {
+        XCTAssertEqual(FitMath.audioBitrate(targetBytes: 2_000_000, durationSeconds: 60), 64_000)
+        XCTAssertEqual(FitMath.audioBitrate(targetBytes: 5_000_000, durationSeconds: 60), 96_000)
+        XCTAssertEqual(FitMath.audioBitrate(targetBytes: 25_000_000, durationSeconds: 60), 128_000)
+        XCTAssertEqual(FitMath.videoBitrate(targetBytes: 0, durationSeconds: 60), 500_000)
+        XCTAssertEqual(FitMath.videoBitrate(targetBytes: 10_000_000, durationSeconds: 0), 500_000)
     }
 }

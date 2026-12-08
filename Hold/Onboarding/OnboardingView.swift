@@ -2,7 +2,7 @@
 import os
 import SwiftUI
 
-/// First-launch window: permissions + interactive "hold ⌥⌘ now" stage. Hosted in a 560×620 window.
+/// First-launch window: permissions + interactive "hold ⌥⌘ now" stage. Hosted in a 560×668 window.
 struct OnboardingView: View {
     @ObservedObject var events: GestureEvents
     @ObservedObject var settings: AppSettings
@@ -26,6 +26,10 @@ struct OnboardingView: View {
         Theme.Motion.reduce ? .easeInOut(duration: 0.15) : .spring(response: 0.28, dampingFraction: 0.65)
     }
 
+    private var readySteps: Int {
+        (hasAccessibility ? 1 : 0) + (hasScreenRecording ? 1 : 0) + (hasCompletedHold ? 1 : 0)
+    }
+
     var body: some View {
         ZStack(alignment: .top) {
             Theme.panelFill.ignoresSafeArea()
@@ -33,29 +37,34 @@ struct OnboardingView: View {
                 colors: [Theme.accent.opacity(haloBreathe ? 0.28 : 0.18), Theme.accent.opacity(0.04), .clear],
                 center: .top,
                 startRadius: 16,
-                endRadius: 360
+                endRadius: 380
             )
             .ignoresSafeArea()
             .allowsHitTesting(false)
 
             VStack(spacing: 0) {
                 heroSection
-                    .padding(.top, 30)
+                    .padding(.top, 28)
+
+                progressStrip
+                    .padding(.top, 16)
 
                 permissionsSection
-                    .padding(.top, 22)
+                    .padding(.top, 14)
 
                 tryItSection
-                    .padding(.top, 22)
+                    .padding(.top, 18)
 
-                Spacer(minLength: 14)
+                Spacer(minLength: 10)
 
                 footerSection
-                    .padding(.bottom, 28)
+                    .padding(.bottom, 24)
             }
-            .padding(.horizontal, 36)
+            .padding(.horizontal, 34)
         }
-        .frame(width: 560, height: 620)
+        .frame(width: 560, height: 668)
+        .preferredColorScheme(.dark)
+        .tint(Theme.accent)
         .onAppear {
             hasCompletedHold = events.holdCount > 0
             appeared = true
@@ -97,18 +106,18 @@ struct OnboardingView: View {
     // MARK: - Sections
 
     private var heroSection: some View {
-        VStack(spacing: 11) {
+        VStack(spacing: 10) {
             ZStack {
                 Circle()
                     .fill(Theme.accent.opacity(haloBreathe ? 0.32 : 0.2))
-                    .frame(width: 132, height: 132)
-                    .blur(radius: 28)
+                    .frame(width: 122, height: 122)
+                    .blur(radius: 26)
 
                 HoldMark()
-                    .frame(width: 88, height: 88)
-                    .shadow(color: Theme.accentBottom.opacity(0.45), radius: 22, y: 10)
+                    .frame(width: 78, height: 78)
+                    .shadow(color: Theme.accentBottom.opacity(0.45), radius: 20, y: 9)
             }
-            .padding(.bottom, 2)
+            .padding(.bottom, 1)
 
             HStack(spacing: 6) {
                 Text("Welcome to")
@@ -116,23 +125,64 @@ struct OnboardingView: View {
                 Text("Hold")
                     .foregroundStyle(Theme.brandGradient)
             }
-            .font(.system(size: 31, weight: .bold))
+            .font(.system(size: 30, weight: .bold))
             .tracking(-0.8)
 
             Text("Your MacBook\u{2019}s notch, finally useful.")
-                .font(.system(size: 14.5, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.label2)
 
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
+                featureChip("arrow.down.right.and.arrow.up.left", "Fit")
                 featureChip("square.grid.2x2", "Windows")
                 featureChip("doc.on.clipboard", "Clipboard")
-                featureChip("text.viewfinder", "Grab")
-                featureChip("square.stack.3d.down.right", "Sessions")
+                featureChip("folder", "Files")
+                featureChip("sparkles", "Ask")
             }
-            .padding(.top, 4)
+            .padding(.top, 3)
         }
         .multilineTextAlignment(.center)
         .modifier(StaggerIn(index: 0, on: appeared))
+    }
+
+    private var progressStrip: some View {
+        HStack(spacing: 8) {
+            stepDot(title: "Accessibility", done: hasAccessibility)
+            stepConnector(active: hasAccessibility)
+            stepDot(title: "Screen", done: hasScreenRecording)
+            stepConnector(active: hasAccessibility && hasScreenRecording)
+            stepDot(title: "Try \(settings.trigger.label)", done: hasCompletedHold)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Capsule().fill(Color.white.opacity(0.04)))
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 0.75))
+        .animation(popAnimation, value: readySteps)
+        .modifier(StaggerIn(index: 1, on: appeared))
+    }
+
+    private func stepDot(title: String, done: Bool) -> some View {
+        HStack(spacing: 5) {
+            ZStack {
+                Circle()
+                    .fill(done ? Theme.success : Color.white.opacity(0.14))
+                    .frame(width: 14, height: 14)
+                if done {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 8, weight: .black))
+                        .foregroundStyle(.white)
+                }
+            }
+            Text(title)
+                .font(.system(size: 11, weight: done ? .semibold : .medium))
+                .foregroundStyle(done ? Theme.success : Theme.label3)
+        }
+    }
+
+    private func stepConnector(active: Bool) -> some View {
+        Capsule()
+            .fill(active ? Theme.success.opacity(0.45) : Color.white.opacity(0.1))
+            .frame(width: 18, height: 1.5)
     }
 
     private func featureChip(_ symbol: String, _ title: String) -> some View {
@@ -144,37 +194,38 @@ struct OnboardingView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.label2)
         }
-        .padding(.horizontal, 9).frame(height: 23)
+        .padding(.horizontal, 8.5).frame(height: 23)
         .background(Capsule().fill(Color.white.opacity(0.06)))
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.7))
     }
 
     private var permissionsSection: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 9) {
             permissionCard(
                 title: "Accessibility",
-                detail: "Paste back, paste in order, window actions, and the hold gesture.",
+                detail: "Hold gesture (\(settings.trigger.label)), instant paste, paste-in-order, and window actions.",
+                footnote: nil,
                 granted: hasAccessibility
             ) {
-                Permissions.promptAccessibility()
-                Permissions.openAccessibilitySettings()
+                Permissions.requestAndOpenAccessibility()
             }
-            .modifier(StaggerIn(index: 1, on: appeared))
+            .modifier(StaggerIn(index: 2, on: appeared))
 
             permissionCard(
                 title: "Screen Recording",
-                detail: "Live window previews, Grab OCR, and window session snapshots.",
+                detail: "Live window previews, Grab OCR, Ask Your Screen, and session snapshots.",
+                footnote: hasScreenRecording ? nil : "macOS may ask to reopen Hold after switching this on.",
                 granted: hasScreenRecording
             ) {
-                Permissions.requestScreenRecording()
+                Permissions.requestAndOpenScreenRecording()
             }
-            .modifier(StaggerIn(index: 2, on: appeared))
+            .modifier(StaggerIn(index: 3, on: appeared))
 
             if Permissions.isTranslocated {
                 Button { Permissions.moveToApplicationsAndRelaunch() } label: {
                     Label("Hold is running from Downloads — Move to Applications so permissions stick",
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Theme.warning)
                         .multilineTextAlignment(.leading)
                 }
@@ -183,7 +234,7 @@ struct OnboardingView: View {
             } else if !hasAccessibility || !hasScreenRecording {
                 Button { Permissions.resetAndAskAgain() } label: {
                     Text("Switched it on but it still says Allow? **Reset and ask again**")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Theme.label2)
                 }
                 .buttonStyle(PressableStyle())
@@ -191,34 +242,36 @@ struct OnboardingView: View {
                 .padding(.top, 2)
             }
 
-            Text("100% on-device. Nothing you copy ever leaves your Mac.")
-                .font(.system(size: 11.5, weight: .regular))
+            Text("Clipboard, Grab, and Fit run 100% on-device. Ask only captures when you trigger it.")
+                .font(.system(size: 11, weight: .regular))
                 .foregroundStyle(Theme.label3)
-                .padding(.top, 2)
-                .modifier(StaggerIn(index: 3, on: appeared))
+                .padding(.top, 1)
+                .modifier(StaggerIn(index: 4, on: appeared))
         }
     }
 
     private var tryItSection: some View {
-        VStack(spacing: 10) {
+        let canTry = hasAccessibility
+        return VStack(spacing: 9) {
             ZStack {
                 Capsule()
-                    .fill((hasCompletedHold ? Theme.success : Theme.accent).opacity(hasCompletedHold ? 0.32 : 0.14))
-                    .frame(width: 158, height: 58)
-                    .blur(radius: 22)
+                    .fill((hasCompletedHold ? Theme.success : Theme.accent).opacity(hasCompletedHold ? 0.32 : (canTry ? 0.16 : 0.06)))
+                    .frame(width: 158, height: 54)
+                    .blur(radius: 20)
                     .animation(Theme.Motion.reduce ? .easeInOut(duration: 0.2) : .easeOut(duration: 0.4), value: hasCompletedHold)
 
                 Capsule()
                     .stroke(Theme.success.opacity(ringBurst ? 0 : (hasCompletedHold ? 0.85 : 0)), lineWidth: 2)
-                    .frame(width: 114, height: 50)
+                    .frame(width: 114, height: 48)
                     .scaleEffect(ringBurst ? 1.65 : 0.9)
 
                 HStack(spacing: 10) {
                     ForEach(settings.trigger.symbols, id: \.self) { symbol in
-                        Keycap(label: symbol, size: 44, lit: keysPressed || hasCompletedHold)
+                        Keycap(label: symbol, size: 42, lit: keysPressed || hasCompletedHold)
                             .scaleEffect(keysPressed ? 0.91 : 1.0)
                     }
                 }
+                .opacity(canTry || hasCompletedHold ? 1 : 0.48)
             }
 
             HStack(spacing: 6) {
@@ -228,40 +281,67 @@ struct OnboardingView: View {
                         .foregroundStyle(Theme.success)
                         .transition(.scale.combined(with: .opacity))
                 }
-                Text(hasCompletedHold ? "Nice — that\u{2019}s Hold." : "Try holding \(settings.trigger.label) right now")
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(hasCompletedHold ? Theme.success : Theme.label2)
+                Text(tryItPrompt)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundStyle(hasCompletedHold ? Theme.success : (canTry ? Theme.label1 : Theme.label3))
             }
             .animation(.easeInOut(duration: 0.2), value: hasCompletedHold)
+            .animation(.easeInOut(duration: 0.2), value: canTry)
         }
-        .modifier(StaggerIn(index: 4, on: appeared))
+        .modifier(StaggerIn(index: 5, on: appeared))
+    }
+
+    private var tryItPrompt: String {
+        if hasCompletedHold { return "Nice — that\u{2019}s Hold." }
+        if !hasAccessibility { return "Grant Accessibility above to test \(settings.trigger.label)" }
+        return "Try holding \(settings.trigger.label) right now"
     }
 
     private var footerSection: some View {
-        Button {
-            Feel.engage()
-            settings.onboardingDone = true
-            Self.logger.info("Onboarding completed")
-            onFinish()
-        } label: {
-            HStack(spacing: 8) {
-                Text("Start using Hold")
-                    .font(.system(size: 14.5, weight: .semibold))
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 12.5, weight: .bold))
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "power.circle.fill")
+                    .font(.system(size: 14))
+                    .foregroundStyle(settings.launchAtLogin ? Theme.accentTop : Theme.label3)
+                Text("Launch Hold automatically at login")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.label2)
+                Spacer()
+                Toggle("", isOn: $settings.launchAtLogin)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
             }
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 30)
-            .padding(.vertical, 12)
-            .background(Capsule().fill(Theme.accentGradient))
-            .overlay(
-                Capsule()
-                    .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
-            )
-            .shadow(color: Theme.accent.opacity(0.45), radius: 16, y: 6)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.075), lineWidth: 0.8))
+
+            Button {
+                Feel.engage()
+                settings.onboardingDone = true
+                Self.logger.info("Onboarding completed")
+                onFinish()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(hasAccessibility && hasScreenRecording ? "Start using Hold" : "Continue to Hold")
+                        .font(.system(size: 14.5, weight: .semibold))
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 12.5, weight: .bold))
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 32)
+                .padding(.vertical, 12)
+                .background(Capsule().fill(Theme.accentGradient))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                )
+                .shadow(color: Theme.accent.opacity(0.45), radius: 16, y: 6)
+            }
+            .buttonStyle(PressableStyle())
         }
-        .buttonStyle(PressableStyle())
-        .modifier(StaggerIn(index: 5, on: appeared))
+        .modifier(StaggerIn(index: 6, on: appeared))
     }
 
     // MARK: - Components
@@ -269,18 +349,27 @@ struct OnboardingView: View {
     private func permissionCard(
         title: String,
         detail: String,
+        footnote: String?,
         granted: Bool,
         action: @escaping () -> Void
     ) -> some View {
         HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2.5) {
                 Text(title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
 
                 Text(detail)
-                    .font(.system(size: 12, weight: .regular))
+                    .font(.system(size: 11.5, weight: .regular))
                     .foregroundStyle(Theme.label2)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let footnote {
+                    Text(footnote)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Theme.label3)
+                        .padding(.top, 1)
+                }
             }
 
             Spacer(minLength: 8)
@@ -289,7 +378,7 @@ struct OnboardingView: View {
                 if granted {
                     HStack(spacing: 5) {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                         Text("Ready")
                             .font(.system(size: 11.5, weight: .semibold))
                     }
@@ -315,8 +404,8 @@ struct OnboardingView: View {
             }
             .animation(popAnimation, value: granted)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 11)
         .background(
             RoundedRectangle(cornerRadius: 15, style: .continuous)
                 .fill(granted ? Theme.success.opacity(0.06) : Theme.cardFill)
@@ -331,9 +420,11 @@ struct OnboardingView: View {
         let ax = Permissions.hasAccessibility
         let sr = Permissions.hasScreenRecording
         if ax != hasAccessibility {
+            if ax { Feel.tick() }
             withAnimation(popAnimation) { hasAccessibility = ax }
         }
         if sr != hasScreenRecording {
+            if sr { Feel.tick() }
             withAnimation(popAnimation) { hasScreenRecording = sr }
         }
     }

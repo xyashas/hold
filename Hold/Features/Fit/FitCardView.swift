@@ -536,7 +536,7 @@ struct FitScreenView: View {
                         .background(Capsule().fill(Theme.accentGradient))
                 }
                 .buttonStyle(PressableStyle())
-                .disabled(Double(customMBText.trimmingCharacters(in: .whitespaces)) == nil)
+                .disabled(parsedCustomMB == nil)
             }
         }
     }
@@ -615,9 +615,20 @@ struct FitScreenView: View {
         fit.selectPreset(preset)
     }
 
+    private var parsedCustomMB: Double? {
+        let cleaned = customMBText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "mb", with: "")
+            .replacingOccurrences(of: "m", with: "")
+            .replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespaces)
+        guard let val = Double(cleaned), val >= 0.5, val <= 4096 else { return nil }
+        return val
+    }
+
     private func applyCustomMB() {
-        let cleaned = customMBText.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
-        guard let val = Double(cleaned), val > 0 else { return }
+        guard let val = parsedCustomMB else { return }
         if fit.sourceURL == nil {
             customMBText = ""
             fit.pickFile(preferredPreset: FitPreset.custom(mb: val))

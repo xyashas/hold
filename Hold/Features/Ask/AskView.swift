@@ -288,9 +288,9 @@ struct AskView: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 10)
                     Button {
-                        Permissions.openScreenRecordingSettings()
+                        Permissions.requestAndOpenScreenRecording()
                     } label: {
-                        Text("Open Settings")
+                        Text("Allow…")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10).frame(height: 22)
@@ -435,7 +435,7 @@ struct AskView: View {
         if hasSelection {
             return "Rewrite, explain, or polish your highlighted text — then press ⌘↩ to replace it in place."
         }
-        return "Tap a quick action on the left, or ask anything below. Press ⌥⌘A from any app anytime."
+        return "Tap a quick action on the left, or ask anything below. Press \(settings.trigger.label)A from any app anytime."
     }
 
     private var messageThread: some View {
@@ -848,40 +848,56 @@ private struct AskFormattedText: View {
                     }
 
                 case .code(_, let lang, let content):
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text((lang ?? "code").uppercased())
-                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(Theme.label3)
-                            Spacer()
-                            Button {
-                                let pb = NSPasteboard.general
-                                pb.clearContents()
-                                pb.setString(content, forType: .string)
-                                Feel.tick()
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "doc.on.doc").font(.system(size: 9.5, weight: .semibold))
-                                    Text("Copy").font(.system(size: 10, weight: .semibold))
-                                }
-                                .foregroundStyle(Theme.label2)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            Text(content)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(Theme.accentTop)
-                                .fixedSize(horizontal: true, vertical: false)
-                        }
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.45)))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8))
+                    AskCodeBlock(language: lang, content: content)
                 }
             }
         }
+    }
+}
+
+private struct AskCodeBlock: View {
+    let language: String?
+    let content: String
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text((language ?? "code").uppercased())
+                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Theme.label3)
+                Spacer()
+                Button {
+                    let pb = NSPasteboard.general
+                    pb.clearContents()
+                    pb.setString(content, forType: .string)
+                    Feel.tick()
+                    withAnimation(Theme.Motion.pop) { copied = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        withAnimation(.easeOut(duration: 0.2)) { copied = false }
+                    }
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(copied ? "Copied" : "Copy")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(copied ? Theme.success : Theme.label2)
+                }
+                .buttonStyle(.plain)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(content)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(Theme.accentTop)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 0.8))
     }
 }
 

@@ -94,6 +94,7 @@ struct PanelView: View {
                     PreviewPane(
                         result: r,
                         smartActions: c.actions(for: r),
+                        fitEnabled: settings.fitEnabled,
                         onClose: { c.togglePreview() },
                         onPerform: { action in
                             if action == .activate || action == .copy || action == .reveal || action == .rename || action == .fit {
@@ -169,6 +170,7 @@ struct PanelView: View {
                     query: "",
                     tab: .clipboard,
                     clipFilter: c.clipFilter,
+                    triggerLabel: settings.trigger.label,
                     onResetFilter: { c.clipFilter = .all },
                     onGrab: { c.app.grab.start() },
                     onAddFiles: { c.pickFilesForShelf() }
@@ -344,6 +346,7 @@ struct PanelView: View {
                             query: c.query,
                             tab: c.tab,
                             clipFilter: c.clipFilter,
+                            triggerLabel: settings.trigger.label,
                             onResetFilter: { c.clipFilter = .all },
                             onGrab: { c.app.grab.start() },
                             onAddFiles: { c.pickFilesForShelf() }
@@ -494,7 +497,7 @@ struct PanelView: View {
                     query: c.query
                 )
                 .equatable()
-                .onDrag { shelf.url(for: f).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
+                .onDrag { shelf.url(for: f).map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider() }
             }
         }
         .scaleEffect(c.firingID == r.id ? 0.965 : 1)
@@ -563,8 +566,8 @@ struct PanelView: View {
     private func dragProvider(for item: ClipItem) -> NSItemProvider {
         switch item.kind {
         case .text, .link: return NSItemProvider(object: (item.text ?? "") as NSString)
-        case .image: return clipboard.imageURL(for: item).flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
-        case .file: return clipboard.fileURLs(for: item).first.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider()
+        case .image: return clipboard.imageURL(for: item).map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider()
+        case .file: return clipboard.fileURLs(for: item).first.map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider()
         }
     }
 }
@@ -1140,6 +1143,7 @@ struct EmptyState: View {
     let query: String
     let tab: PanelTab
     var clipFilter: ClipFilter = .all
+    var triggerLabel: String = "⌥⌘"
     var onResetFilter: () -> Void = {}
     var onGrab: () -> Void = {}
     var onAddFiles: () -> Void = {}
@@ -1238,7 +1242,7 @@ struct EmptyState: View {
         case .clipboard: return "Copy a few things in a row and Hold lines them up for ⌘V."
         case .windows: return "Open an app and its live card appears right here."
         case .fit: return "Pick an app limit and Hold shrinks it on-device."
-        case .ask: return "Press ⌥⌘A from any app to ask about what you see."
+        case .ask: return "Press \(triggerLabel)A from any app to ask about what you see."
         }
     }
 }

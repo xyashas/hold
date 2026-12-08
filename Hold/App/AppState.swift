@@ -48,6 +48,7 @@ import Combine
     func start() {
         monitor.start()
         notch.install()
+        FitEngine.pruneOldCache()
         Task { await windows.refresh() }
     }
 

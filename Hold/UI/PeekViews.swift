@@ -71,8 +71,7 @@ struct TrayStripView: View {
 
                 if collect.needsAccessibility {
                     Button {
-                        Permissions.promptAccessibility()
-                        Permissions.openAccessibilitySettings()
+                        Permissions.requestAndOpenAccessibility()
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "lock.open.fill").font(.system(size: 9.5, weight: .bold))

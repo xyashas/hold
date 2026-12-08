@@ -96,7 +96,7 @@ import SwiftUI
                 self.gesture.stop()
                 self.gesture.start()
                 self.app.collect.installPasteWatcher()
-                self.app.notch.showNotice(title: "Accessibility is on", detail: "Hold ⌥⌘ anywhere to open Hold",
+                self.app.notch.showNotice(title: "Accessibility is on", detail: "Hold \(self.app.settings.trigger.label) anywhere to open Hold",
                                           symbol: "checkmark.shield.fill", style: .success)
             }
         }
@@ -120,7 +120,10 @@ import SwiftUI
             w.backgroundColor = .black
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: SettingsView(settings: app.settings, clipboard: app.clipboard))
+            w.contentView = NSHostingView(rootView: SettingsView(settings: app.settings, clipboard: app.clipboard) { [weak self] in
+                self?.settingsWindow?.close()
+                self?.showOnboarding()
+            })
             w.center()
             settingsWindow = w
         }
@@ -130,7 +133,7 @@ import SwiftUI
 
     func showOnboarding() {
         if onboardingWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 620),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 668),
                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
@@ -140,6 +143,9 @@ import SwiftUI
             w.isReleasedWhenClosed = false
             let view = OnboardingView(events: app.gestureEvents, settings: app.settings) { [weak self] in
                 self?.onboardingWindow?.close()
+                after(0.28) { [weak self] in
+                    self?.app.notch.open()
+                }
             }
             w.contentView = NSHostingView(rootView: view)
             w.center()

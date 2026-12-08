@@ -1,20 +1,21 @@
 /**
  * Hold Cloud — Ask Your Screen streaming proxy for Vercel Edge Runtime.
  *
- * Drop this file at `api/ask.js` inside your `holdformac.vercel.app` Vercel project
- * and add `GEMINI_API_KEY` in Vercel → Project Settings → Environment Variables.
+ * Deployed at `https://hold-vercel-ask.vercel.app/api/ask` with `GEMINI_API_KEY`
+ * in Vercel → Project Settings → Environment Variables.
  *
- * Zero npm dependencies. Streams Gemini 2.5 Flash tokens directly to the Hold Mac app.
+ * Zero npm dependencies. Streams Gemini Flash vision tokens directly to Hold.
  */
 
 export const config = {
   runtime: "edge",
 };
 
+// Fastest reliable vision-capable Flash models first so cold starts stay well under Vercel's 25s Edge limit.
 const FALLBACK_MODELS = [
-  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.5-flash",
+  "gemini-3.8-flash",
   "gemini-3.7-flash",
   "gemini-3.6-flash",
 ];
@@ -22,21 +23,32 @@ const MAX_IMAGE_BASE64_CHARS = 4_500_000; // ~3.3 MB JPEG cap
 const MAX_PROMPT_CHARS = 8_000;
 const MAX_CONTEXT_CHARS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const RATE_LIMIT_MAX_REQUESTS = 60;
-const MODEL_COOLDOWN_MS = 60 * 1000; // Skip 429/503 models for 60s so responses stay instant
+const RATE_LIMIT_MAX_DEVICE_REQUESTS = 60;
+const RATE_LIMIT_MAX_IP_REQUESTS = 120;
+const MODEL_COOLDOWN_MS = 90 * 1000; // Skip 429/503/timed-out models briefly so responses stay fast
+const TOTAL_UPSTREAM_BUDGET_MS = 18_000; // Always respond before Vercel Edge's 25s cutoff
 
-// Per-isolate soft rate-limit bucket & model cooldown map.
-const buckets = new Map();
+// Per-isolate soft rate-limit buckets & model cooldown map.
+const deviceBuckets = new Map();
+const ipBuckets = new Map();
 const cooledUntil = new Map();
 
-function checkRateLimit(key) {
+function pruneBuckets(map, now) {
+  if (map.size < 250) return;
+  for (const [k, entry] of map.entries()) {
+    if (now > entry.resetAt) map.delete(k);
+  }
+}
+
+function checkRateLimit(map, key, maxRequests) {
   const now = Date.now();
-  const entry = buckets.get(key);
+  pruneBuckets(map, now);
+  const entry = map.get(key);
   if (!entry || now > entry.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    map.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return { allowed: true };
   }
-  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+  if (entry.count >= maxRequests) {
     return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
   }
   entry.count += 1;
@@ -81,16 +93,21 @@ export default async function handler(req) {
     return jsonError(500, "Ask server is missing GEMINI_API_KEY configuration.");
   }
 
-  const deviceId =
-    req.headers.get("x-hold-device") ||
+  const clientIP =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "anon";
-  const limit = checkRateLimit(deviceId);
-  if (!limit.allowed) {
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown-ip";
+  const rawDevice = req.headers.get("x-hold-device")?.trim() || "";
+  const deviceId = rawDevice ? rawDevice.slice(0, 64) : clientIP;
+
+  const deviceLimit = checkRateLimit(deviceBuckets, deviceId, RATE_LIMIT_MAX_DEVICE_REQUESTS);
+  const ipLimit = checkRateLimit(ipBuckets, clientIP, RATE_LIMIT_MAX_IP_REQUESTS);
+  if (!deviceLimit.allowed || !ipLimit.allowed) {
+    const retryAfter = Math.max(deviceLimit.retryAfterSec || 0, ipLimit.retryAfterSec || 0) || 60;
     return jsonError(
       429,
       "Hourly Ask limit reached on this device. Try again shortly, or switch to Local Ollama in Hold Settings.",
-      { "Retry-After": String(limit.retryAfterSec) }
+      { "Retry-After": String(retryAfter) }
     );
   }
 
@@ -187,9 +204,15 @@ export default async function handler(req) {
   let lastErrText = "";
   const attemptTrace = [];
 
+  const requestStartedAt = Date.now();
+
   for (let i = 0; i < modelsToTry.length; i++) {
+    const remainingBudget = TOTAL_UPSTREAM_BUDGET_MS - (Date.now() - requestStartedAt);
+    if (remainingBudget < 2000) break;
+
     const model = modelsToTry[i];
-    const timeoutMs = i === 0 ? 8000 : 5000;
+    const desiredTimeout = i === 0 ? 5500 : 4000;
+    const timeoutMs = Math.min(desiredTimeout, remainingBudget);
     const geminiURL = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
     )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;

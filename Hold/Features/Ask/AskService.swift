@@ -5,6 +5,8 @@ enum AskServiceError: LocalizedError {
     case httpStatus(Int, String)
     case backendNotDeployed
     case rateLimited(String?)
+    case timedOut
+    case offline
     case ollamaNotRunning
     case noOllamaModels
     case emptyResponse
@@ -14,13 +16,17 @@ enum AskServiceError: LocalizedError {
         case .invalidEndpoint:
             return "Invalid Ask endpoint URL. Check Settings → Ask."
         case .backendNotDeployed:
-            return "Hold Cloud Ask endpoint isn't live yet. Deploy api/ask.js to Vercel (or switch to Local Ollama in Settings)."
+            return "Hold Cloud Ask endpoint isn\u{2019}t reachable right now. Try again in a moment, or switch to Local Ollama in Settings."
         case .rateLimited(let msg):
-            return msg ?? "You've hit the temporary Ask rate limit. Try again in a moment, or switch to Local Ollama in Settings."
+            return msg ?? "You\u{2019}ve hit the temporary Ask rate limit. Try again in a moment, or switch to Local Ollama in Settings."
+        case .timedOut:
+            return "Hold Cloud took a bit too long to reply. Tap Retry — it usually succeeds right away."
+        case .offline:
+            return "You appear to be offline. Connect to the internet, or switch to Local Ollama in Settings."
         case .httpStatus(let code, let msg):
             return msg.isEmpty ? "Ask request failed (HTTP \(code))." : msg
         case .ollamaNotRunning:
-            return "Couldn't reach Ollama at your local URL. Start Ollama (ollama serve) or switch to Hold Cloud in Settings."
+            return "Couldn\u{2019}t reach Ollama at your local URL. Start Ollama (ollama serve) or switch to Hold Cloud in Settings."
         case .noOllamaModels:
             return "No Ollama models found. Run `ollama pull qwen2.5vl:7b` (or any model) in Terminal."
         case .emptyResponse:
@@ -115,7 +121,24 @@ enum AskService {
         req.setValue(AskDeviceID.current, forHTTPHeaderField: "X-Hold-Device")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
-        let (bytes, response) = try await URLSession.shared.bytes(for: req)
+        let bytes: URLSession.AsyncBytes
+        let response: URLResponse
+        do {
+            (bytes, response) = try await URLSession.shared.bytes(for: req)
+        } catch {
+            let nsErr = error as NSError
+            if nsErr.domain == NSURLErrorDomain {
+                switch nsErr.code {
+                case NSURLErrorTimedOut:
+                    throw AskServiceError.timedOut
+                case NSURLErrorNotConnectedToInternet, NSURLErrorNetworkConnectionLost, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed:
+                    throw AskServiceError.offline
+                default:
+                    break
+                }
+            }
+            throw error
+        }
         guard let http = response as? HTTPURLResponse else {
             throw AskServiceError.emptyResponse
         }
@@ -128,6 +151,9 @@ enum AskService {
             }
             if http.statusCode == 404 {
                 throw AskServiceError.backendNotDeployed
+            }
+            if http.statusCode == 504 {
+                throw AskServiceError.timedOut
             }
             let parsedMsg = extractErrorMessage(from: errBody)
             if http.statusCode == 429 {

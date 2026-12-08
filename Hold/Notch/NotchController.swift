@@ -97,6 +97,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     var selectedID: String? { flat.indices.contains(selection) ? flat[selection].id : nil }
     var selectedResult: HoldResult? { flat.indices.contains(selection) ? flat[selection] : nil }
 
+    var visibleTabs: [PanelTab] {
+        PanelTab.allCases.filter { t in
+            if t == .fit && !app.settings.fitEnabled { return false }
+            if t == .ask && !app.settings.askEnabled { return false }
+            return true
+        }
+    }
+
     /// Calm, minimal footer hints for whatever is currently focused.
     var footerHints: [(String, String)] {
         if tab == .fit && query.isEmpty {
@@ -211,19 +219,45 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
                 self.dismiss(restoreFocus: false)
             }.store(in: &bag)
 
-        // Keep results fresh while open.
+        // Keep search results fresh while open (only stores that feed SearchEngine).
         for pub in [app.clipboard.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.windows.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
                     app.shelf.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.fit.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-                    app.ask.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
+                    app.sessions.objectWillChange.map { _ in () }.eraseToAnyPublisher()] {
             pub.receive(on: RunLoop.main).sink { [weak self] in
                 guard let self, self.mode == .open else { return }
                 self.objectWillChange.send()
                 self.rebuild()
             }.store(in: &bag)
         }
+
+        // Refresh footer hints when Fit output readiness or Ask answer availability changes,
+        // WITHOUT running SearchEngine.sections on every encoding tick or streaming token.
+        app.fit.$state
+            .map { state -> Bool in
+                switch state {
+                case .done: return true
+                case .tooLarge(let url, _, _): return url != nil
+                default: return false
+                }
+            }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.mode == .open, self.tab == .fit else { return }
+                self.objectWillChange.send()
+            }
+            .store(in: &bag)
+
+        app.ask.$messages
+            .map { msgs in msgs.contains { $0.role == .assistant && !$0.text.isEmpty && $0.error == nil } }
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.mode == .open, self.tab == .ask else { return }
+                self.objectWillChange.send()
+            }
+            .store(in: &bag)
     }
 
     // MARK: public actions
@@ -717,8 +751,24 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
                 saved = await self.app.sessions.saveCurrent(from: self.app.windows, prefetched: wins, snapshots: snaps)
             }
             if let s = saved {
-                self.showNotice(title: clear ? "Saved. Desktop cleared." : "Session saved", detail: "\(s.summary) · ⌥⌘ to bring it back",
-                                symbol: "square.stack.3d.down.right.fill", style: .success)
+                let trigger = self.app.settings.trigger.label
+                var actions: [SmartAction] = []
+                if clear {
+                    actions.append(SmartAction(id: "restore-session", title: "Restore", symbol: "arrow.uturn.backward") { [weak self] in
+                        self?.restoreWithAnimation(s)
+                    })
+                }
+                self.showToast(
+                    ToastInfo(
+                        title: clear ? "Saved. Desktop cleared." : "Session saved",
+                        detail: "\(s.summary) · \(trigger) to bring it back",
+                        symbol: "square.stack.3d.down.right.fill",
+                        style: .success,
+                        actions: actions,
+                        opensPanelOnTap: true
+                    ),
+                    duration: clear ? 4.5 : 2.8
+                )
             } else {
                 self.showNotice(title: "Nothing to save", detail: "Open a few windows first",
                                 symbol: "macwindow", style: .warning)
@@ -837,7 +887,18 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     /// ⌘W or the card's ✕: closes the window and keeps the panel open, selection staying put.
     func closeSelectedWindow() {
         guard case .window(let w)? = selected else { return }
-        guard Permissions.hasAccessibility else { return }
+        guard Permissions.hasAccessibility else {
+            dismiss(restoreFocus: false)
+            after(0.18) { [weak self] in
+                self?.showNotice(
+                    title: "Accessibility needed",
+                    detail: "Allow Hold in Settings to close windows directly",
+                    symbol: "lock.shield",
+                    style: .warning
+                )
+            }
+            return
+        }
         light("⌘W")
         Feel.tick()
         withAnimation(Theme.Motion.quint) {
@@ -881,7 +942,17 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         app.monitor.ignore(changeCount: cc)
         dismiss(restoreFocus: true)
         sound("Tink")
-        guard Permissions.hasAccessibility else { return }
+        guard Permissions.hasAccessibility else {
+            after(0.18) { [weak self] in
+                self?.showNotice(
+                    title: "Copied to clipboard",
+                    detail: "Press ⌘V to paste — or allow Accessibility for 1-click paste",
+                    symbol: "doc.on.clipboard.fill",
+                    style: .success
+                )
+            }
+            return
+        }
         after(0.12) { KeySender.commandV() }
     }
 
@@ -904,10 +975,15 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
             pb.writeObjects([u as NSURL])
             app.monitor.ignore(changeCount: pb.changeCount)
         case .session(let s):
-            // Every tab's link, one per line: handy for sharing a research session.
+            // Every tab's link, one per line; falls back to window titles when there are no browser tabs.
+            let links = s.browserWindows.flatMap(\.tabs).map(\.url).filter { !$0.isEmpty }
+            let payload = links.isEmpty
+                ? s.windows.map { "\($0.appName) — \($0.title)" }.joined(separator: "\n")
+                : links.joined(separator: "\n")
+            guard !payload.isEmpty else { return }
             let pb = NSPasteboard.general
             pb.clearContents()
-            pb.setString(s.browserWindows.flatMap(\.tabs).map(\.url).joined(separator: "\n"), forType: .string)
+            pb.setString(payload, forType: .string)
             app.monitor.ignore(changeCount: pb.changeCount)
         }
         // Let the "Copied" tag land before folding away.
@@ -1079,7 +1155,18 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         case 36 where !isCustomStage && f == .command, 76 where !isCustomStage && f == .command:     // ⌘↩: the first smart action
             if let a = actions(for: selectedResult).first { light("⌘↩"); run(a) }
             return true
-        case 36 where !isCustomStage, 76 where !isCustomStage: light("↩"); activateSelection(); return true // return
+        case 36 where !isCustomStage, 76 where !isCustomStage:
+            light("↩")
+            if selectedResult != nil {
+                activateSelection()
+            } else {
+                let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !q.isEmpty && app.settings.askEnabled {
+                    query = ""
+                    app.ask.startFromScreen(initialPrompt: q)
+                }
+            }
+            return true // return
         case 51 where !isCustomStage && f == .command: removeSelection(); return true // ⌘⌫
         default: break
         }
@@ -1095,11 +1182,15 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         }
         guard f == .command, let ch = e.charactersIgnoringModifiers?.lowercased() else { return false }
         switch ch {
-        case "1": withAnimation(Theme.Motion.select) { tab = .windows }
-        case "2": withAnimation(Theme.Motion.select) { tab = .clipboard }
-        case "3": withAnimation(Theme.Motion.select) { tab = .files }
-        case "4": if app.settings.fitEnabled { withAnimation(Theme.Motion.select) { tab = .fit } }
-        case "5": if app.settings.askEnabled { withAnimation(Theme.Motion.select) { tab = .ask } }
+        case "1", "2", "3", "4", "5":
+            guard let idx = Int(ch), idx >= 1, idx <= visibleTabs.count else { return false }
+            let nextTab = visibleTabs[idx - 1]
+            if !query.isEmpty { query = "" }
+            previewing = false
+            withAnimation(Theme.Motion.select) { tab = nextTab }
+            if nextTab == .ask {
+                after(0.12) { [weak self] in self?.app.ask.focusComposer() }
+            }
         case "c":
             if let editor = panel.firstResponder as? NSTextView, editor.selectedRange().length > 0 { return false }
             light("⌘C")

@@ -30,6 +30,26 @@ enum FitEngine {
         return base
     }()
 
+    /// Removes cached Fit outputs older than `maxAgeSeconds` (default 24 hours) so disk usage stays tiny.
+    static func pruneOldCache(maxAgeSeconds: TimeInterval = 86_400) {
+        let dir = cacheDir
+        Task.detached(priority: .background) {
+            let fm = FileManager.default
+            guard let items = try? fm.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: [.contentModificationDateKey],
+                options: []
+            ) else { return }
+            let cutoff = Date().addingTimeInterval(-maxAgeSeconds)
+            for item in items {
+                let modified = (try? item.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                if let modified, modified < cutoff {
+                    try? fm.removeItem(at: item)
+                }
+            }
+        }
+    }
+
     static func fileSize(of url: URL) -> Int64 {
         let fm = FileManager.default
         var isDir: ObjCBool = false
@@ -378,7 +398,7 @@ enum FitEngine {
                 let retryW = max(160, Int((rawW * retryScale / 2).rounded()) * 2)
                 let retryH = max(160, Int((rawH * retryScale / 2).rounded()) * 2)
                 let retryDisplayH = Int((abs(naturalSize.applying(transform).height) * retryScale).rounded())
-                let retryURL = makeOutputURL(for: sourceURL, extension: "mp4")
+                let retryURL = cacheDir.appendingPathComponent(".fit-retry-\(UUID().uuidString).mp4")
                 try? FileManager.default.removeItem(at: retryURL)
 
                 onProgress(FitProgress(phase: "Tightening to \(limitLabel)\u{2026}", currentBytes: finalBytes, fraction: 0.65))
@@ -882,11 +902,17 @@ enum FitEngine {
     private static func makeOutputURL(for sourceURL: URL, extension ext: String) -> URL {
         let stem = sourceURL.deletingPathExtension().lastPathComponent
         let safeStem = stem.isEmpty ? "File" : stem
+        let fm = FileManager.default
         let base = cacheDir.appendingPathComponent("\(safeStem) (fit).\(ext)")
-        if !FileManager.default.fileExists(atPath: base.path) {
+        if !fm.fileExists(atPath: base.path) {
             return base
         }
-        let stamp = Int(Date().timeIntervalSince1970) % 10_000
-        return cacheDir.appendingPathComponent("\(safeStem) (fit \(stamp)).\(ext)")
+        for n in 2...99 {
+            let candidate = cacheDir.appendingPathComponent("\(safeStem) (fit \(n)).\(ext)")
+            if !fm.fileExists(atPath: candidate.path) {
+                return candidate
+            }
+        }
+        return cacheDir.appendingPathComponent("\(safeStem) (fit \(UUID().uuidString.prefix(6))).\(ext)")
     }
 }

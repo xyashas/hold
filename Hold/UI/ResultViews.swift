@@ -444,7 +444,7 @@ struct FileHeroCard: View {
                         .shadow(color: .black.opacity(0.55), radius: 12, y: 6)
                 }
                 .contentShape(Circle())
-                .onDrag { url.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
+                .onDrag { url.map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider() }
                 .help("Drag straight out into any app")
 
                 Text(file.name)
@@ -638,6 +638,7 @@ struct FileTile: View, Equatable {
 struct PreviewPane: View {
     let result: HoldResult
     var smartActions: [SmartAction] = []
+    var fitEnabled: Bool = true
     var onClose: () -> Void = {}
     var onPerform: (CellAction) -> Void = { _ in }
     var onSmartAction: (SmartAction) -> Void = { _ in }
@@ -740,13 +741,13 @@ struct PreviewPane: View {
                 Button("Copy") { onPerform(.copy) }
                 Button(c.pinned ? "Unpin" : "Pin") { onPerform(.pin) }
                 if c.kind == .file || c.kind == .image {
-                    Button("Fit to App Limit…") { onPerform(.fit) }
+                    if fitEnabled { Button("Fit to App Limit…") { onPerform(.fit) } }
                     Button("Show in Finder") { onPerform(.reveal) }
                 }
                 Divider()
                 Button("Delete", role: .destructive) { onPerform(.remove) }
             case .file:
-                Button("Fit to App Limit…") { onPerform(.fit) }
+                if fitEnabled { Button("Fit to App Limit…") { onPerform(.fit) } }
                 Button("Copy") { onPerform(.copy) }
                 Button("Show in Finder") { onPerform(.reveal) }
                 Divider()
