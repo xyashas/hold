@@ -235,57 +235,98 @@ nav{position:fixed;inset:0 0 auto;z-index:50;height:56px;display:flex;align-item
 .xh::before{left:10px;top:0;width:2px;height:22px}.xh::after{top:10px;left:0;height:2px;width:22px}
 .ghost{position:absolute;left:0;top:0;z-index:44;opacity:0}
 .gsel{position:absolute;z-index:43;border:1.5px dashed #fff;background:rgba(124,108,255,.18);box-shadow:0 0 0 9999px rgba(0,0,0,.35);opacity:0;border-radius:3px}
-/* notch → Hold */
-#np{position:absolute;left:50%;top:0;width:196px;height:32px;transform:translateX(-50%);background:#000;border-radius:0 0 12px 12px;z-index:40;color:#fff}
-#np.open{box-shadow:0 40px 100px rgba(0,0,0,.8),0 18px 70px rgba(124,108,255,.28),0 0 0 1px rgba(255,255,255,.08)}
+/* notch → Hold (exact Theme.swift obsidian + violet specular surface) */
+#np{position:absolute;left:50%;top:0;width:196px;height:32px;transform:translateX(-50%);background:linear-gradient(180deg,#000 0%,#05040a 48%,#0e0b1a 100%);border-radius:0 0 12px 12px;z-index:40;color:#fff}
+#np.open{box-shadow:0 44px 104px rgba(0,0,0,.85),0 18px 66px rgba(124,108,255,.26),inset 0 -1px 0 rgba(255,255,255,.16),0 0 0 1px rgba(255,255,255,.09)}
+#np::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(65% 42% at 50% 0%,rgba(124,108,255,.22),transparent 78%);opacity:0;transition:opacity .3s}
+#np.open::before{opacity:1}
 #np .ear{position:absolute;top:0;width:14px;height:14px}
 #np .ear.l{left:-14px;background:radial-gradient(circle at 0 100%,transparent 13.5px,#000 14px)}
 #np .ear.r{right:-14px;background:radial-gradient(circle at 100% 100%,transparent 13.5px,#000 14px)}
 #np .clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
-#np .nb{position:absolute;right:16px;top:10px;width:9px;height:9px;border-radius:50%;background:#a08cff;box-shadow:0 0 8px #7c6cff;opacity:0}
-.pn{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:44px 22px 20px;opacity:0}
-.sbar{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-radius:13px;background:rgba(255,255,255,.08);font-size:16px;color:rgba(255,255,255,.45)}
-.sbar .q{color:#fff;font-weight:500}.sbar .car{width:2px;height:20px;background:#7c6cff;border-radius:1px;animation:blink 1s steps(2) infinite}
-.sbar kbd{margin-left:auto;font-size:12px}.sbar kbd+kbd{margin-left:0}
-.ttl{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;color:rgba(255,255,255,.45);margin:14px 4px 10px}
+#np .nb{position:absolute;right:16px;top:10px;width:9px;height:9px;border-radius:50%;background:#b6aaff;box-shadow:0 0 10px #7c6cff;opacity:0}
+.pn{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:40px 22px 16px;opacity:0}
+/* real Hold SearchField, TabBar, BottomUtilityBar inside 3D MacBook */
+.sbar{display:flex;align-items:center;gap:10px;height:44px;padding:0 15px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.095),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.13);font-size:15.5px;color:rgba(255,255,255,.42)}
+.sbar .q{color:#fff;font-weight:500}.sbar .car{width:2px;height:19px;background:#7c6cff;border-radius:1px;animation:blink 1s steps(2) infinite}
+.sbar kbd{margin-left:auto;font-size:11.5px}.sbar kbd+kbd{margin-left:0}
+.htabs{display:flex;align-items:center;gap:5px;margin-top:10px}
+.htab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;font-size:12px;font-weight:600;color:rgba(255,255,255,.55)}
+.htab.on{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.15),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.htab em{font-style:normal;font-size:10px;font-weight:750;padding:1px 5.5px;border-radius:99px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.65)}
+.htab.on em{background:rgba(124,108,255,.32);color:#fff}
+.hfilters{margin-left:auto;display:flex;gap:4px}
+.hfilters span{height:23px;padding:0 8px;border-radius:99px;display:inline-flex;align-items:center;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.52);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.hfilters span.on{background:rgba(124,108,255,.32);border-color:rgba(182,170,255,.55);color:#fff}
+.hfoot{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.085);font-size:11px;font-weight:600;color:rgba(255,255,255,.6)}
+.hfoot .fbtn{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.088),rgba(255,255,255,.042));border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.88)}
+.hfoot .fh{margin-left:auto;display:flex;align-items:center;gap:10px;color:rgba(255,255,255,.45)}
+.hfoot kbd{font-size:10px;height:16px;min-width:auto;padding:0 4px}
+.ttl{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);margin:12px 4px 8px}
+.ttl .scpill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:99px;background:linear-gradient(180deg,#b6aaff,#7c6cff 52%,#5b3ff2);color:#fff;font-size:11px;font-weight:650;letter-spacing:0;text-transform:none;box-shadow:0 4px 14px rgba(124,108,255,.45)}
 .soonb{font-size:10px;font-weight:800;letter-spacing:.12em;color:#c3b8ff;padding:4px 8px;border-radius:99px;background:rgba(124,108,255,.2)}
-.wgrid{display:grid;grid-template-columns:repeat(3,228px);gap:12px}
-.wc{border-radius:12px;padding:6px;background:rgba(255,255,255,.05);opacity:0}
-.wc .th{height:124px;border-radius:8px;overflow:hidden;position:relative;background:#111}
+.wgrid{display:grid;grid-template-columns:repeat(3,234px);gap:12px}
+.wc{border-radius:14px;padding:5px;background:rgba(255,255,255,.042);border:1px solid rgba(255,255,255,.085);opacity:0}
+.wc .th{height:98px;border-radius:10px;overflow:hidden;position:relative;background:#111}
 .wc .th>*{position:absolute!important;left:0!important;top:0!important;transform-origin:0 0;opacity:1!important;box-shadow:none!important}
-.wc .lb{display:flex;align-items:center;gap:7px;height:26px;padding:0 4px;font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.wc .lb{display:flex;align-items:center;gap:7px;height:24px;padding:0 4px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
 .wc .lb .fav{width:15px;height:15px}
-.crow{position:relative;display:flex;align-items:center;gap:12px;height:48px;padding:0 12px;border-radius:12px;font-size:15.5px;font-weight:550;color:#fff;z-index:1;opacity:0}
-.crow .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none;color:#fff;background:var(--c)}
-.crow .m{margin-left:auto;font-size:12.5px;color:rgba(255,255,255,.45);font-weight:500}
-.csel{position:absolute;left:0;right:0;top:0;height:48px;border-radius:12px;background:rgba(79,140,255,.22);box-shadow:inset 0 0 0 1.5px rgba(79,140,255,.85);opacity:0}
-.peek{position:absolute;right:-250px;top:96px;width:236px;border-radius:16px;overflow:hidden;background:#fff;color:#1d1d1f;box-shadow:0 20px 50px rgba(0,0,0,.6);opacity:0}
-.peek .minimap{margin:0;height:118px;border-radius:0}
-.peek p{padding:12px 14px;font-size:14px;font-weight:700}.peek p small{display:block;font-weight:500;color:#6e6e73;font-size:12px;margin-top:2px}
-.shelf{display:flex;gap:12px}
-.ft{width:128px;height:120px;border-radius:16px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;font-size:12px;font-weight:600;color:#fff;position:relative}
-.ft.slot{border:1.5px dashed rgba(255,255,255,.25);background:rgba(124,108,255,.07);color:rgba(255,255,255,.45)}
-.ft .newf{position:absolute;inset:-1.5px;border-radius:16px;background:#1b1830;box-shadow:inset 0 0 0 1.5px rgba(124,108,255,.7);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;opacity:0;color:#fff}
-.ft .docic{width:40px;height:50px}
-.cl-chips{display:flex;gap:8px;height:38px}
-.cc{display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-radius:99px;background:rgba(48,209,88,.14);color:#a6f0b8;font-size:14px;font-weight:600;box-shadow:inset 0 0 0 1px rgba(48,209,88,.4);opacity:0;white-space:nowrap}
-.cc b{width:20px;height:20px;border-radius:50%;background:#30d158;color:#000;display:grid;place-items:center;font-size:11px}
-.cn{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:#30d158;color:#000;font-size:12px}
-.gls{display:grid;gap:8px}
-.gl{height:36px;border-radius:10px;background:rgba(255,255,255,.07);display:flex;align-items:center;padding:0 14px;font-size:15px;font-weight:600;color:#fff}
+/* real Hold two-column Clipboard stage (ClipHeroCard + ClipRow) */
+.csplit{display:grid;grid-template-columns:256px 1fr;gap:12px;margin-top:12px;height:278px}
+.chero{border-radius:18px;padding:14px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.022));border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:9px;text-align:left}
+.chero-hd{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650;color:#fff}
+.chero-hd .src{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d8cff,#7c6cff);flex:none}
+.chero-hd small{margin-left:auto;font-size:10.5px;font-weight:500;color:rgba(255,255,255,.42)}
+.chero-stage{flex:1;border-radius:13px;overflow:hidden;position:relative;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.075)}
+.chero-view{position:absolute;inset:0;padding:12px;display:flex;flex-direction:column;justify-content:center;gap:6px;transition:opacity .28s}
+.chero-view .cv-tag{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;font-size:9.5px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:#b6aaff;padding:2px 7px;border-radius:99px;background:rgba(124,108,255,.18);border:1px solid rgba(124,108,255,.35)}
+.chero-view .cv-txt{font-size:14px;font-weight:650;color:#fff;line-height:1.35}
+.chero-view .cv-sub{font-size:11px;color:rgba(255,255,255,.48);line-height:1.45}
+.chero-view.addrv{background:radial-gradient(120% 90% at 85% 10%,rgba(109,140,255,.16),transparent 65%),rgba(255,255,255,.03)}
+.chero-view.addrv .cv-meta{margin-top:4px;padding:7px 9px;border-radius:9px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.08);font-size:10.5px;color:rgba(255,255,255,.72);display:flex;align-items:center;gap:7px}
+.chero-view.addrv .cv-meta i{width:7px;height:7px;border-radius:50%;background:#34c759;box-shadow:0 0 8px #34c759;flex:none}
+.chero-chips{display:flex;gap:5px}
+.chero-chips span{height:22px;padding:0 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:650;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.12);color:#fff}
+.chero-acts{display:flex;gap:6px}
+.chero-acts .pbtn{flex:1;height:28px;border-radius:99px;background:linear-gradient(180deg,#b6aaff,#7c6cff 52%,#5b3ff2);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;box-shadow:0 4px 12px rgba(124,108,255,.4)}
+.chero-acts .cbtn{height:28px;padding:0 11px;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.13);color:rgba(255,255,255,.9);font-size:11.5px;font-weight:650;display:grid;place-items:center}
+.crow{position:relative;display:flex;align-items:center;gap:11px;height:50px;padding:0 12px;border-radius:14px;font-size:13.5px;font-weight:550;color:#fff;z-index:1;opacity:0;background:rgba(255,255,255,.042);border:1px solid rgba(255,255,255,.08);margin-bottom:6px}
+.crow .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:750;flex:none;color:#fff;background:var(--c)}
+.crow .tx{min-width:0;text-align:left}.crow .tx b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crow .tx small{display:block;font-size:10.5px;color:rgba(255,255,255,.45);font-weight:500}
+.crow .m{margin-left:auto;font-size:11px;color:rgba(255,255,255,.4);font-weight:500}
+.csel{position:absolute;left:0;right:0;top:0;height:50px;border-radius:14px;background:linear-gradient(180deg,rgba(109,140,255,.28),rgba(124,108,255,.14));box-shadow:inset 0 0 0 1.6px #6d8cff,0 8px 20px rgba(109,140,255,.26);opacity:0;z-index:2;pointer-events:none}
+/* real Hold Files shelf & dual drop bay */
+.shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ft{height:112px;border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:11.5px;font-weight:600;color:#fff;position:relative;padding:8px}
+.ft small{font-size:10px;color:rgba(255,255,255,.45);font-weight:500;margin-top:-4px}
+.ft.slot{border:1.5px dashed rgba(182,170,255,.45);background:radial-gradient(circle at 50% 40%,rgba(124,108,255,.18),rgba(124,108,255,.04));color:#c3b8ff}
+.ft .newf{position:absolute;inset:-1.5px;border-radius:15px;background:linear-gradient(180deg,rgba(109,140,255,.26),rgba(124,108,255,.12));box-shadow:inset 0 0 0 1.6px #6d8cff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;opacity:0;color:#fff}
+.ft .docic{width:34px;height:44px}
+/* real Hold TrayStripView (Collect) */
+.cl-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12.5px;font-weight:650;color:#fff}
+.cl-ring{width:19px;height:19px;border-radius:50%;border:2px solid #7c6cff;display:grid;place-items:center;font-size:9px;font-weight:800;color:#fff}
+.cl-auto{font-size:9px;font-weight:850;letter-spacing:.08em;color:#b6aaff;padding:2px 6px;border-radius:99px;background:rgba(124,108,255,.22);border:1px solid rgba(124,108,255,.45)}
+.cl-done{margin-left:auto;font-size:11px;font-weight:650;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:#fff}
+.cl-chips{display:flex;gap:8px;height:42px}
+.cc{display:inline-flex;align-items:center;gap:8px;padding:0 12px;border-radius:12px;background:linear-gradient(180deg,rgba(109,140,255,.24),rgba(124,108,255,.12));color:#fff;font-size:12.5px;font-weight:600;border:1px solid rgba(124,108,255,.6);opacity:0;white-space:nowrap}
+.cc b{width:19px;height:19px;border-radius:50%;background:linear-gradient(180deg,#b6aaff,#7c6cff,#5b3ff2);color:#fff;display:grid;place-items:center;font-size:10px;font-weight:800}
+.cc em{display:block;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.06em;color:#b6aaff}
+/* real Hold Grab & ToastView inside 3D MacBook */
+.gls{display:grid;gap:7px}
+.gl{height:34px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;padding:0 13px;font-size:14px;font-weight:600;color:#fff}
 .gl:empty::before{content:'';width:0}
-.gok{margin-top:12px;display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:99px;background:rgba(48,209,88,.16);color:#a6f0b8;font-size:13px;font-weight:700;opacity:0}
-.ans{margin-top:12px;padding:14px 16px;border-radius:14px;background:linear-gradient(160deg,rgba(124,108,255,.22),rgba(255,122,200,.12));box-shadow:inset 0 0 0 1px rgba(160,150,255,.35);font-size:15.5px;line-height:1.45;font-weight:500;color:#fff;min-height:74px;opacity:0}
-.ans b{font-weight:750}
-.sa{display:flex;gap:16px}
+.gok{margin-top:10px;display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border-radius:99px;background:rgba(52,199,89,.16);border:1px solid rgba(52,199,89,.35);color:#7cf29c;font-size:12.5px;font-weight:700;opacity:0}
+.ans{margin-top:10px;padding:13px 15px;border-radius:14px;background:linear-gradient(160deg,rgba(124,108,255,.22),rgba(109,140,255,.1));border:1px solid rgba(182,170,255,.32);font-size:15px;line-height:1.45;font-weight:500;color:#fff;min-height:66px;opacity:0}
+.ans b{font-weight:750;color:#b6aaff}
+.sa{display:flex;gap:14px;align-items:center}
 .sa .l{flex:1}
-.sachip{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:10px;background:rgba(255,255,255,.08);font-size:15px;font-weight:600;opacity:0}
-.sabtns{display:grid;gap:8px;margin-top:12px}
-.sabtns span{height:38px;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px;font-weight:650;background:rgba(255,255,255,.06);opacity:0}
-.sabtns span i{width:22px;height:22px;border-radius:6px;background:var(--c);display:grid;place-items:center;font-style:normal;font-size:12px}
-.sabtns span:first-child{background:rgba(10,132,255,.25);box-shadow:inset 0 0 0 1.5px rgba(10,132,255,.8)}
-.sa .minimap{width:190px;height:168px;margin:0;opacity:0}
-.hintp{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;color:rgba(255,255,255,.85);white-space:nowrap;margin-top:-8px}
+.sachip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:10px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:14px;font-weight:600;opacity:0}
+.sabtns{display:flex;gap:7px;margin-top:12px}
+.sabtns span{height:32px;border-radius:99px;display:inline-flex;align-items:center;gap:7px;padding:0 13px;font-size:12.5px;font-weight:650;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.12);opacity:0}
+.sabtns span i{width:18px;height:18px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-style:normal;font-size:10px}
+.sabtns span:first-child{background:linear-gradient(180deg,#b6aaff,#7c6cff 52%,#5b3ff2);border-color:rgba(255,255,255,.26);box-shadow:0 6px 16px rgba(124,108,255,.42)}
+.sa .minimap{width:184px;height:152px;margin:0;border-radius:12px;opacity:0}
+.hintp{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;color:rgba(255,255,255,.88);white-space:nowrap;margin-top:-4px}
 .hintp kbd{font-size:13px}
 
 /* after the story */
@@ -375,25 +416,7 @@ section{padding:120px 0;position:relative}
 .ask-btn kbd{font-size:9.5px;min-width:auto;height:15px;padding:0 4px}
 .ask-mode:focus:not(:focus-visible),.fit-tile:focus:not(:focus-visible),.ask-pill:focus:not(:focus-visible){outline:none}
 .launch{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px;text-align:left}
-.bc.sm .d-sess .wins{top:16px;left:26px;right:26px;gap:8px}.bc.sm .d-sess .wins i{height:46px}
-.bc.sm .d-sess .sc{bottom:14px;font-size:11.5px;height:30px;padding:0 11px}
-/* launch: toasts */
-.l-toast .nt{position:absolute;left:50%;top:0;transform:translateX(-50%);width:84px;height:24px;border-radius:0 0 14px 14px;background:#000;
- box-shadow:0 0 0 1px rgba(255,255,255,.08),0 14px 34px rgba(0,0,0,.55);display:flex;align-items:flex-end;gap:7px;padding:0 12px 9px;overflow:hidden;
- white-space:nowrap;font-size:11.5px;font-weight:650;animation:ltn 4.6s var(--ease) infinite}
-.l-toast .nt b{width:16px;height:16px;flex:none;border-radius:50%;background:#30d158;color:#000;display:grid;place-items:center;font-size:10px}
-.l-toast .nt span{color:rgba(255,255,255,.85)}
-.l-toast .nt b,.l-toast .nt span{opacity:0;animation:ltx 4.6s infinite}
-@keyframes ltn{0%,26%{width:84px;height:24px}36%,74%{width:216px;height:52px}84%,100%{width:84px;height:24px}}
-@keyframes ltx{0%,32%{opacity:0}40%,70%{opacity:1}76%,100%{opacity:0}}
-.l-toast .doc2{position:absolute;left:30px;right:30px;top:74px;bottom:18px;border-radius:10px;background:#fff;padding:14px 14px;display:grid;gap:9px;align-content:start}
-.l-toast .doc2 i{height:7px;border-radius:4px;background:#e3e3e8}
-.l-toast .doc2 i:nth-child(2){width:70%;animation:lsel 4.6s infinite}.l-toast .doc2 i:nth-child(3){width:85%}.l-toast .doc2 i:nth-child(4){width:55%}
-@keyframes lsel{0%,8%{background:#e3e3e8}14%,30%{background:#8fb6ff}40%,100%{background:#e3e3e8}}
 @media (max-width:1100px){.launch{grid-template-columns:repeat(2,1fr)}}
-.bc.sm .d-act .cap2{display:none}.bc.sm .d-act .chip{top:50px}.bc.sm .d-act .arrow{top:88px}.bc.sm .d-act .acts{top:102px}
-.bc.sm .d-grab .ph{top:40px;bottom:16px}.bc.sm .d-grab .sel{top:60px}
-.bc.sm .d-grab .ph b{font-size:18px;top:22px;left:16px}.bc.sm .d-grab .ph span{top:48px;left:16px;font-size:11.5px}
 .bento .bc:not(.w3) .d-red .rdoc{font-size:11.5px;line-height:2;padding:12px 12px}
 .bento .bc:not(.w3) .d-red .s{white-space:normal}
 /* coming soon bento */
@@ -405,76 +428,218 @@ section{padding:120px 0;position:relative}
 .bc:hover::after{opacity:1}.bc.rv.in:hover{transform:translateY(-4px);border-color:rgba(160,150,255,.3)}
 .bc:not(.live) *{animation-play-state:paused!important}
 .bc h4 small.now{color:#a6f0b8;background:rgba(48,209,88,.16)}
-.bc.sm .demo{height:180px}.bc.sm h4{font-size:17px}.bc.sm p{font-size:13.5px}
-.pnl{position:absolute;left:14px;right:14px;top:0;background:#000;border-radius:0 0 16px 16px;padding:12px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 20px 40px rgba(0,0,0,.5)}
-/* launch: windows */
-.l-win .pnl{height:150px}
-.lqi{height:24px;border-radius:7px;background:rgba(255,255,255,.08);font-size:11.5px;display:flex;align-items:center;gap:5px;padding:0 8px;color:rgba(255,255,255,.5)}
-.lqi span{color:#fff;display:inline-block;overflow:hidden;width:0;white-space:nowrap;animation:ltype 5s steps(3) infinite;vertical-align:bottom}
-@keyframes ltype{0%,18%{width:0}36%,100%{width:3ch}}
-.l-win .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-.l-win .tiles i{height:42px;border-radius:6px;background:var(--g,linear-gradient(135deg,#2c2c36,#1a1a20));box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);position:relative;animation:ldim 5s infinite}
-.l-win .tiles i::before{content:'';position:absolute;left:5px;right:5px;top:5px;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
-.l-win .tiles i.hit{--g:linear-gradient(135deg,#15803d,#5ee08a);animation:lhit 5s var(--ease) infinite}
-@keyframes ldim{0%,40%{opacity:1}48%,84%{opacity:.16}94%,100%{opacity:1}}
-@keyframes lhit{0%,40%{transform:none}48%,84%{box-shadow:0 0 0 2px #4f8cff,0 0 18px rgba(79,140,255,.75);transform:scale(1.08)}94%,100%{transform:none}}
-/* launch: clipboard */
-.l-clip .pnl{height:140px}
-.l-clip .r{display:flex;align-items:center;gap:8px;height:28px;padding:0 6px;position:relative;z-index:1}
-.l-clip .r b{width:17px;height:17px;border-radius:5px;background:var(--c);font-size:9px;display:grid;place-items:center;flex:none}
-.l-clip .r i{height:6px;border-radius:3px;background:rgba(255,255,255,.35)}
-.l-clip .sel{position:absolute;left:12px;right:12px;top:12px;height:28px;border-radius:8px;background:rgba(79,140,255,.25);box-shadow:inset 0 0 0 1px rgba(79,140,255,.85);animation:lsel 5s var(--ease) infinite}
-@keyframes lsel{0%,14%{transform:translateY(0)}26%{transform:translateY(28px)}38%,90%{transform:translateY(56px)}100%{transform:translateY(0)}}
-.l-clip .pk{position:absolute;right:22px;top:58px;width:92px;border-radius:10px;background:#fff;overflow:hidden;opacity:0;animation:lpk 5s var(--ease) infinite;box-shadow:0 12px 30px rgba(0,0,0,.55);z-index:2}
-.l-clip .pk .mp{height:56px;background:#efe9dd;background-image:linear-gradient(90deg,transparent 46%,#fff 46% 52%,transparent 52%),linear-gradient(0deg,transparent 40%,#fff 40% 48%,transparent 48%);position:relative}
-.l-clip .pk .mp::after{content:'';position:absolute;left:50%;top:40%;width:12px;height:12px;margin:-6px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#ff3b30}
-.l-clip .pk i{display:block;height:5px;margin:7px 8px;border-radius:3px;background:#d8d8dd}
-@keyframes lpk{0%,44%{opacity:0;transform:translateX(-12px) scale(.9)}52%,86%{opacity:1;transform:none}94%,100%{opacity:0}}
-/* launch: shelf */
-.l-shelf .pnl{height:96px}
-.l-shelf .row{display:flex;gap:8px;justify-content:center}
-.l-shelf .t{width:58px;height:70px;border-radius:11px;background:rgba(255,255,255,.06);display:grid;place-items:center}
-.l-shelf .t .docic{width:27px;height:34px}
-.l-shelf .t.slot{border:1.5px dashed rgba(255,255,255,.25);animation:lslot 5s infinite}
-@keyframes lslot{0%,46%{background:rgba(124,108,255,.05)}52%,88%{background:rgba(124,108,255,.25);border-color:rgba(160,150,255,.9)}96%,100%{background:rgba(124,108,255,.05)}}
-.l-shelf .fall{position:absolute;left:calc(50% + 66px - 13.5px);top:30px;z-index:3;animation:lfall 5s var(--ease) infinite}
-.l-shelf .fall .docic{width:27px;height:34px}
-@keyframes lfall{0%,8%{transform:translateY(120px);opacity:0}16%{opacity:1;transform:translateY(105px) rotate(-8deg)}46%{transform:translateY(0) rotate(0)}52%,88%{transform:translateY(0);opacity:1}96%,100%{opacity:0;transform:translateY(0)}}
-.l-shelf .cap3{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:11.5px;color:var(--fg3)}
-/* launch: collect */
-.l-col .c3{position:absolute;left:0;right:0;top:18px;display:flex;justify-content:center;gap:6px}
-.l-col .c3 span{height:24px;padding:0 9px;border-radius:99px;display:inline-flex;align-items:center;gap:5px;background:rgba(48,209,88,.15);color:#a6f0b8;font-size:11px;font-weight:700;box-shadow:inset 0 0 0 1px rgba(48,209,88,.4);opacity:0;animation:lchip 5s var(--ease) infinite}
-.l-col .c3 span b{width:14px;height:14px;border-radius:50%;background:#30d158;color:#000;font-size:8.5px;display:grid;place-items:center}
-.l-col .c3 span:nth-child(2){animation-delay:.35s}.l-col .c3 span:nth-child(3){animation-delay:.7s}
-@keyframes lchip{0%,6%{opacity:0;transform:translateY(-8px) scale(.85)}14%,58%{opacity:1;transform:none}66%,90%{opacity:.35}100%{opacity:0}}
-.l-col .fm{position:absolute;left:28px;right:28px;top:60px;padding:10px;border-radius:10px;background:#f5f5f7;display:grid;gap:6px}
-.l-col .fm i{height:18px;border-radius:5px;background:linear-gradient(#3a3a3c,#3a3a3c) 8px 50%/0 4px no-repeat,#fff;box-shadow:inset 0 0 0 1px #d2d2d7;animation:lfill 5s infinite}
-.l-col .fm i:nth-child(2){animation-delay:.3s}.l-col .fm i:nth-child(3){animation-delay:.6s}
-@keyframes lfill{0%,56%{background-size:0 4px,auto;box-shadow:inset 0 0 0 1px #d2d2d7}62%,92%{background-size:45% 4px,auto;box-shadow:inset 0 0 0 1.5px #30d158}100%{background-size:0 4px,auto}}
-.l-col .kb{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11px;font-weight:700;color:var(--fg2);opacity:0;animation:lkb 5s infinite}
-@keyframes lkb{0%,54%{opacity:0}60%,90%{opacity:1}96%{opacity:0}}
-/* soon: window sessions */
-.d-sess .wins{position:absolute;left:36px;right:36px;top:30px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.d-sess .wins i{height:62px;border-radius:8px;background:var(--g);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);position:relative;animation:sesw 6s var(--ease) infinite}
-.d-sess .wins i::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;border-radius:8px 8px 0 0;background:rgba(255,255,255,.18)}
-.d-sess .wins i::after{content:'';position:absolute;left:8px;top:20px;width:55%;height:5px;border-radius:3px;background:rgba(255,255,255,.4);box-shadow:0 10px 0 rgba(255,255,255,.25),0 20px 0 rgba(255,255,255,.18)}
-@keyframes sesw{0%,18%{transform:none;opacity:1}38%,64%{transform:translate(var(--tx),var(--ty)) scale(.1);opacity:0}82%,100%{transform:none;opacity:1}}
-.d-sess .sc{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);white-space:nowrap;height:34px;padding:0 14px;border-radius:10px;background:rgba(124,108,255,.22);box-shadow:inset 0 0 0 1px rgba(160,150,255,.6);display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;opacity:0;animation:sesc 6s var(--ease) infinite}
-@keyframes sesc{0%,30%{opacity:0;transform:translate(-50%,8px)}40%,66%{opacity:1;transform:translate(-50%,0)}76%,100%{opacity:0}}
-/* soon: fit */
-.d-fit .fdoc{position:absolute;left:30px;right:30px;top:34px;display:flex;gap:14px;align-items:center}
-.d-fit .fdoc b{font-size:14px;font-weight:700;display:block}
-.d-fit .fdoc small{position:relative;display:block;height:18px;margin-top:3px;font-size:12.5px;font-weight:700}
-.d-fit .fdoc small span{position:absolute;left:0;top:0;white-space:nowrap}
-.d-fit .fdoc .a{color:#ff6961;animation:fa 5s infinite}.d-fit .fdoc .b{color:#7ee08a;opacity:0;animation:fb 5s infinite}
-@keyframes fa{0%,30%{opacity:1}40%,92%{opacity:0}100%{opacity:1}}
-@keyframes fb{0%,40%{opacity:0}48%,90%{opacity:1}98%,100%{opacity:0}}
-.d-fit .fbar{position:absolute;left:30px;right:30px;top:124px;height:10px;border-radius:5px;background:rgba(255,255,255,.08)}
-.d-fit .fbar i{display:block;height:100%;border-radius:5px;width:100%;background:#ff453a;animation:ffill 5s var(--ease) infinite}
-@keyframes ffill{0%,22%{width:100%;background:#ff453a}48%,90%{width:20%;background:#30d158}100%{width:100%;background:#ff453a}}
-.d-fit .fbar::after{content:'';position:absolute;left:21%;top:-5px;bottom:-5px;width:2px;border-radius:1px;background:rgba(255,255,255,.6)}
-.d-fit .fbar em{position:absolute;left:21%;top:-24px;transform:translateX(-50%);font-style:normal;font-size:10.5px;color:var(--fg2);white-space:nowrap;font-weight:600}
-.d-fit .fok{position:absolute;left:30px;top:158px;height:28px;padding:0 11px;border-radius:99px;background:rgba(48,209,88,.15);color:#a6f0b8;font-size:12px;font-weight:700;display:flex;align-items:center;opacity:0;animation:fb 5s infinite}
+.bc.sm .demo{height:198px;background:linear-gradient(180deg,#020205 0%,#06050d 55%,#100c20 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.bc.sm h4{font-size:17px}.bc.sm p{font-size:13.5px}
+
+/* ================= REAL HOLD SWIFTUI LAUNCH CARD MINIS (.rw-*) ================= */
+.rw-pnl{position:absolute;left:8px;right:8px;top:0;bottom:10px;border-radius:0 0 14px 14px;padding:8px;
+ background:radial-gradient(80% 45% at 50% 0%,rgba(124,108,255,.18),transparent 78%),linear-gradient(180deg,#000 0%,#06050c 55%,#0e0b1a 100%);
+ border:1px solid rgba(255,255,255,.095);border-top:0;box-shadow:0 14px 30px rgba(0,0,0,.65),inset 0 -1px 0 rgba(255,255,255,.12);
+ display:flex;flex-direction:column;overflow:hidden}
+.rw-pill-v{display:inline-flex;align-items:center;justify-content:center;gap:3px;border-radius:99px;
+ background:linear-gradient(180deg,#b6aaff,#7c6cff 52%,#5b3ff2);color:#fff;font-weight:700;
+ border:1px solid rgba(255,255,255,.26);box-shadow:0 4px 12px rgba(124,108,255,.42);white-space:nowrap}
+.rw-pill-g{display:inline-flex;align-items:center;justify-content:center;gap:3px;border-radius:99px;
+ background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.04));color:rgba(255,255,255,.88);font-weight:650;
+ border:1px solid rgba(255,255,255,.12);white-space:nowrap}
+.rw-hdr{display:flex;align-items:center;justify-content:space-between;font-size:7.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.42)}
+
+/* 1. Real Windows (SearchField + Save & Clear + 3x2 WindowCards) */
+.rw-win .rw-sq{height:21px;border-radius:7px;padding:0 7px;display:flex;align-items:center;gap:5px;
+ background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.12);font-size:9px;color:rgba(255,255,255,.45)}
+.rw-win .rw-sq b{color:#fff;font-weight:600;display:inline-block;overflow:hidden;width:0;white-space:nowrap;animation:rwType 5.2s steps(3) infinite;vertical-align:bottom}
+.rw-win .rw-sq .car{width:1.5px;height:10px;background:#7c6cff;border-radius:1px}
+.rw-win .rw-sq small{margin-left:auto;font-size:7.5px;color:rgba(255,255,255,.38);font-family:var(--mono)}
+@keyframes rwType{0%,16%{width:0}34%,88%{width:3ch}96%,100%{width:0}}
+.rw-win .rw-hdr{margin:6px 1px 5px}
+.rw-win .rw-hdr .rw-pill-v{height:15px;padding:0 6px;font-size:7.5px;letter-spacing:0;text-transform:none}
+.rw-win .rw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:1}
+.rw-win .rw-wc{display:flex;flex-direction:column;gap:3px;animation:rwDim 5.2s infinite}
+.rw-win .rw-wc.hit{animation:rwHit 5.2s var(--ease) infinite}
+.rw-win .rw-th{height:40px;border-radius:7px;background:#13131b;border:1px solid rgba(255,255,255,.09);overflow:hidden;position:relative;padding:4px}
+.rw-win .rw-th .tb{display:flex;gap:2px;margin-bottom:4px}
+.rw-win .rw-th .tb i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.28)}
+.rw-win .rw-th .ln{height:3px;border-radius:2px;background:rgba(255,255,255,.14);margin-bottom:3px}
+.rw-win .rw-th.num{background:linear-gradient(180deg,#16241b,#0e1511)}
+.rw-win .rw-th.num .gr{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.rw-win .rw-th.num .gr span{height:5px;border-radius:1.5px;background:rgba(52,199,89,.28)}
+.rw-win .rw-th.num .gr span:nth-child(odd){background:rgba(255,255,255,.14)}
+.rw-win .rw-th.xc{background:#12131c}.rw-win .rw-th.xc .ln:nth-child(2){background:#7c6cff;width:65%}.rw-win .rw-th.xc .ln:nth-child(3){background:#6d8cff;width:80%}
+.rw-win .rw-th.trm{background:#0b0c10}.rw-win .rw-th.trm .ln:nth-child(2){background:#34c759;width:55%}
+.rw-win .rw-lb{display:flex;align-items:center;gap:3px;font-size:7.5px;font-weight:600;color:rgba(255,255,255,.78);white-space:nowrap;overflow:hidden}
+.rw-win .rw-lb i{width:8px;height:8px;border-radius:2.5px;background:var(--c);flex:none}
+@keyframes rwDim{0%,38%{opacity:1}46%,84%{opacity:.22}94%,100%{opacity:1}}
+@keyframes rwHit{0%,38%{transform:none}46%,84%{transform:scale(1.04)}94%,100%{transform:none}}
+.rw-win .rw-wc.hit .rw-th{animation:rwHitB 5.2s var(--ease) infinite}
+@keyframes rwHitB{0%,38%{border-color:rgba(255,255,255,.1);box-shadow:none}46%,84%{border-color:#6d8cff;box-shadow:0 0 0 1.4px #6d8cff,0 4px 14px rgba(109,140,255,.5)}94%,100%{border-color:rgba(255,255,255,.1);box-shadow:none}}
+
+/* 2. Real Moments (SessionRow cards from ResultViews.swift) */
+.rw-mom .rw-hdr{margin-bottom:7px}
+.rw-mom .rw-hdr kbd{font-size:7.5px;height:14px;min-width:auto;padding:0 4px}
+.rw-mom .rw-sr{display:flex;align-items:center;gap:7px;padding:9px 8px;border-radius:12px;background:rgba(255,255,255,.042);border:1px solid rgba(255,255,255,.085);margin-bottom:7px}
+.rw-mom .rw-sr.sel{background:linear-gradient(180deg,rgba(109,140,255,.26),rgba(124,108,255,.13));border-color:#6d8cff;box-shadow:0 6px 18px rgba(109,140,255,.25)}
+.rw-mom .rw-fan{display:flex;align-items:center;width:36px;flex:none}
+.rw-mom .rw-fan i{width:19px;height:19px;border-radius:5.5px;display:grid;place-items:center;font-style:normal;font-size:8.5px;font-weight:800;color:#fff;
+ background:var(--c);border:1px solid rgba(255,255,255,.2);box-shadow:0 2px 6px rgba(0,0,0,.55);margin-left:-8px}
+.rw-mom .rw-fan i:first-child{margin-left:0;z-index:3}.rw-mom .rw-fan i:nth-child(2){z-index:2}.rw-mom .rw-fan i:nth-child(3){z-index:1}
+.rw-mom .rw-sr .tx{min-width:0;flex:1}
+.rw-mom .rw-sr .tx b{display:block;font-size:10.5px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-mom .rw-sr .tx small{display:block;font-size:8px;color:rgba(255,255,255,.52);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.rw-mom .rw-sr .rw-pill-v{height:20px;padding:0 8px;font-size:8.5px;flex:none;animation:rwPulseBtn 4.2s ease-in-out infinite}
+@keyframes rwPulseBtn{0%,100%{box-shadow:0 3px 10px rgba(124,108,255,.35)}50%{box-shadow:0 4px 16px rgba(182,170,255,.72)}}
+.rw-mom .rw-sr .dotb{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);display:grid;place-items:center;font-size:9px;color:rgba(255,255,255,.5);flex:none}
+.rw-mom .rw-ft{margin-top:auto;padding-top:6px;border-top:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;font-size:8px;color:rgba(255,255,255,.45)}
+.rw-mom .rw-ft span:last-child{color:#b6aaff;font-weight:650}
+
+/* 3. Real Clipboard (Two-column ClipHeroCard + ClipRow) */
+.rw-clip .rw-fbar{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.rw-clip .rw-fbar span{height:15px;padding:0 6px;border-radius:99px;display:inline-flex;align-items:center;font-size:7.5px;font-weight:650;color:rgba(255,255,255,.48);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+.rw-clip .rw-fbar span.on{background:rgba(124,108,255,.32);border-color:rgba(182,170,255,.55);color:#fff}
+.rw-clip .rw-fbar small{margin-left:auto;font-size:7.5px;color:rgba(255,255,255,.38)}
+.rw-clip .rw-sp{display:grid;grid-template-columns:46% 1fr;gap:6px;flex:1;min-height:0}
+.rw-clip .rw-ch{border-radius:11px;padding:7px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;gap:5px}
+.rw-clip .rw-ch .hd{display:flex;align-items:center;justify-content:space-between;font-size:7.5px;font-weight:650;color:rgba(255,255,255,.82)}
+.rw-clip .rw-ch .hd small{font-size:7px;color:rgba(255,255,255,.42)}
+.rw-clip .rw-sw{height:48px;border-radius:8px;background:#7c6cff;border:1px solid rgba(255,255,255,.3);box-shadow:0 6px 16px rgba(124,108,255,.52);animation:rwSwGlow 4s ease-in-out infinite}
+@keyframes rwSwGlow{0%,100%{box-shadow:0 5px 14px rgba(124,108,255,.45)}50%{box-shadow:0 7px 20px rgba(182,170,255,.72)}}
+.rw-clip .rw-hex{text-align:center;line-height:1.15}
+.rw-clip .rw-hex b{display:block;font-family:var(--mono);font-size:9px;font-weight:750;color:#fff}
+.rw-clip .rw-hex small{display:block;font-family:var(--mono);font-size:6.8px;color:rgba(255,255,255,.44)}
+.rw-clip .rw-ch .acts{margin-top:auto;display:flex;gap:4px}
+.rw-clip .rw-ch .rw-pill-v{flex:1;height:18px;font-size:7.8px}
+.rw-clip .rw-ch .rw-pill-g{height:18px;padding:0 6px;font-size:7.5px}
+.rw-clip .rw-rows{display:flex;flex-direction:column;gap:5px}
+.rw-clip .rw-cr{display:flex;align-items:center;gap:6px;padding:0 6px;flex:1;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.075);min-width:0}
+.rw-clip .rw-cr.sel{background:linear-gradient(180deg,rgba(109,140,255,.26),rgba(124,108,255,.13));border-color:#6d8cff;box-shadow:0 4px 12px rgba(109,140,255,.24)}
+.rw-clip .rw-cr .ic{width:20px;height:20px;border-radius:6px;flex:none;display:grid;place-items:center;font-size:9px;font-weight:800;color:#fff;background:var(--c);border:1px solid rgba(255,255,255,.16)}
+.rw-clip .rw-cr .tx{min-width:0}
+.rw-clip .rw-cr .tx b{display:block;font-size:8.5px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-clip .rw-cr .tx small{display:block;font-size:7px;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 4. Real Files Shelf (Two-column FileHeroCard + FileTile) */
+.rw-shelf .rw-sp{display:grid;grid-template-columns:46% 1fr;gap:6px;flex:1;min-height:0}
+.rw-shelf .rw-fh{border-radius:11px;padding:7px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);display:flex;flex-direction:column;align-items:center;text-align:center}
+.rw-shelf .rw-ring{width:56px;height:56px;border-radius:50%;padding:2.5px;background:conic-gradient(#6d8cff,#7c6cff,#b6aaff,#6d8cff);box-shadow:0 0 18px rgba(124,108,255,.35);display:grid;place-items:center;margin-top:2px}
+.rw-shelf .rw-ring-in{width:100%;height:100%;border-radius:50%;background:#090713;display:grid;place-items:center}
+.rw-shelf .rw-fdoc{width:22px;height:27px;border-radius:4px;background:linear-gradient(155deg,#ff6b6b,#d9383a);display:grid;place-items:center;font-size:6.5px;font-weight:850;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.rw-shelf .rw-fn{font-size:8px;font-weight:650;color:#fff;margin-top:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw-shelf .rw-sz{font-size:12px;font-weight:800;letter-spacing:-.02em;color:#fff;line-height:1.15;margin-top:1px}
+.rw-shelf .rw-fh .acts{margin-top:auto;display:flex;gap:4px;width:100%}
+.rw-shelf .rw-fh .rw-pill-v{flex:1;height:18px;font-size:7.8px}
+.rw-shelf .rw-fh .rw-pill-g{height:18px;padding:0 6px;font-size:7.5px}
+.rw-shelf .rw-ftiles{display:flex;flex-direction:column;gap:5px}
+.rw-shelf .rw-ft{display:flex;align-items:center;gap:6px;padding:0 7px;flex:1;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
+.rw-shelf .rw-ft.sel{background:linear-gradient(180deg,rgba(109,140,255,.26),rgba(124,108,255,.13));border-color:#6d8cff;box-shadow:0 4px 12px rgba(109,140,255,.22)}
+.rw-shelf .rw-ft .fi{width:22px;height:22px;border-radius:6px;background:rgba(255,255,255,.06);display:grid;place-items:center;flex:none}
+.rw-shelf .rw-ft .fi span{font-size:6.5px;font-weight:850;padding:2px 3.5px;border-radius:3px;color:#fff;background:var(--c)}
+.rw-shelf .rw-ft .tx{min-width:0}
+.rw-shelf .rw-ft .tx b{display:block;font-size:8.5px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-shelf .rw-ft .tx small{display:block;font-size:7.2px;color:rgba(255,255,255,.46)}
+.rw-shelf .rw-ft.drop{border:1px dashed rgba(182,170,255,.42);background:rgba(124,108,255,.07);justify-content:center;font-size:8px;font-weight:650;color:#c3b8ff}
+
+/* 5. Real Auto-Collect (TrayStripView from PeekViews.swift + Dark App Sheet) */
+.rw-col .rw-tray{position:absolute;left:7px;right:7px;top:0;border-radius:0 0 13px 13px;padding:7px 8px 8px;
+ background:radial-gradient(80% 60% at 50% 0%,rgba(124,108,255,.2),transparent 78%),linear-gradient(180deg,#000,#0c0918);
+ border:1px solid rgba(255,255,255,.1);border-top:0;box-shadow:0 12px 26px rgba(0,0,0,.65)}
+.rw-col .rw-thd{display:flex;align-items:center;gap:5px;font-size:8.5px;font-weight:650;color:#fff}
+.rw-col .rw-pr{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.14);border-top-color:#7c6cff;border-right-color:#b6aaff;display:grid;place-items:center;font-size:7px;font-weight:800;flex:none}
+.rw-col .rw-auto{font-size:6.8px;font-weight:850;letter-spacing:.07em;color:#b6aaff;padding:1.5px 5px;border-radius:99px;background:rgba(124,108,255,.22);border:1px solid rgba(124,108,255,.45)}
+.rw-col .rw-dn{margin-left:auto;font-size:7.5px;font-weight:650;padding:2px 6px;border-radius:99px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.13);color:#fff}
+.rw-col .rw-chips{display:flex;gap:5px;margin-top:6px;overflow:hidden}
+.rw-col .rw-chp{display:flex;align-items:center;gap:4px;height:28px;padding:0 6px;border-radius:8px;font-size:8px;font-weight:600;white-space:nowrap;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.045);color:rgba(255,255,255,.85)}
+.rw-col .rw-chp i{width:13px;height:13px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:7px;font-weight:800;flex:none;color:#fff;background:rgba(255,255,255,.16)}
+.rw-col .rw-chp.ok{background:rgba(52,199,89,.12);border-color:rgba(52,199,89,.35);color:rgba(255,255,255,.5);text-decoration:line-through}
+.rw-col .rw-chp.ok i{background:#34c759;text-decoration:none}
+.rw-col .rw-chp.nxt{background:linear-gradient(180deg,rgba(109,140,255,.28),rgba(124,108,255,.15));border-color:#7c6cff;box-shadow:0 0 12px rgba(124,108,255,.42);color:#fff}
+.rw-col .rw-chp.nxt i{background:linear-gradient(180deg,#b6aaff,#7c6cff,#5b3ff2)}
+.rw-col .rw-chp em{display:block;font-style:normal;font-size:6px;font-weight:850;letter-spacing:.05em;color:#b6aaff;line-height:1;margin-top:1px}
+.rw-col .rw-form{position:absolute;left:12px;right:12px;top:86px;bottom:10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.085);padding:8px;display:flex;flex-direction:column;gap:5px}
+.rw-col .rw-f{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.08);font-size:8.5px}
+.rw-col .rw-f small{width:34px;font-size:7.5px;color:rgba(255,255,255,.42);flex:none}
+.rw-col .rw-f b{font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-col .rw-f .ck{margin-left:auto;color:#4ce075;font-size:8.5px;font-weight:800}
+.rw-col .rw-f.act{border-color:#7c6cff;box-shadow:0 0 0 1px rgba(124,108,255,.35);background:rgba(124,108,255,.09)}
+.rw-col .rw-f.act b{display:inline-block;overflow:hidden;width:0;animation:rwPaste 4.8s steps(14) infinite}
+.rw-col .rw-f.act .kb{margin-left:auto;font-family:var(--mono);font-size:7px;padding:1px 4px;border-radius:4px;background:rgba(124,108,255,.28);color:#d7ceff}
+@keyframes rwPaste{0%,28%{width:0}46%,88%{width:14ch}96%,100%{width:0}}
+
+/* 6. Real Grab OCR (Dark Video Frame + Violet Vision Marquee + ToastView) */
+.rw-grab .rw-nt{position:absolute;left:50%;top:0;transform:translateX(-50%);width:82px;height:19px;border-radius:0 0 12px 12px;
+ background:linear-gradient(180deg,#000,#0d0a1a);border:1px solid rgba(255,255,255,.11);border-top:0;box-shadow:0 12px 26px rgba(0,0,0,.65);
+ overflow:hidden;z-index:4;animation:rwGrabN 5s var(--ease) infinite}
+.rw-grab .rw-nt-in{display:flex;align-items:center;gap:6px;padding:12px 9px 7px;opacity:0;animation:rwGrabIn 5s infinite;white-space:nowrap}
+.rw-grab .rw-nt-ic{width:22px;height:22px;border-radius:6px;background:linear-gradient(180deg,rgba(124,108,255,.3),rgba(124,108,255,.12));border:1px solid rgba(182,170,255,.38);display:grid;place-items:center;color:#b6aaff;flex:none}
+.rw-grab .rw-nt-tx b{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;color:#fff}
+.rw-grab .rw-nt-tx b em{font-style:normal;font-size:6.5px;font-weight:850;padding:1px 4px;border-radius:99px;background:rgba(124,108,255,.28);color:#c3b8ff}
+.rw-grab .rw-nt-tx small{display:block;font-size:7.5px;color:rgba(255,255,255,.55)}
+.rw-grab .rw-orb{margin-left:auto;width:15px;height:15px;border-radius:50%;background:#34c759;color:#000;display:grid;place-items:center;font-size:8.5px;font-weight:900;box-shadow:0 0 10px rgba(52,199,89,.55);flex:none}
+.rw-grab .rw-life{position:absolute;left:14px;right:14px;bottom:3px;height:2px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;opacity:0;animation:rwGrabIn 5s infinite}
+.rw-grab .rw-life i{display:block;height:100%;background:linear-gradient(90deg,rgba(124,108,255,.2),#7c6cff,#fff);transform-origin:left;animation:rwLife 5s linear infinite}
+@keyframes rwGrabN{0%,16%{width:82px;height:19px}24%,86%{width:calc(100% - 16px);height:48px}94%,100%{width:82px;height:19px}}
+@keyframes rwGrabIn{0%,21%{opacity:0}27%,84%{opacity:1}90%,100%{opacity:0}}
+@keyframes rwLife{0%,26%{transform:scaleX(1)}84%,100%{transform:scaleX(0)}}
+.rw-grab .rw-vid{position:absolute;left:12px;right:12px;top:54px;bottom:12px;border-radius:11px;overflow:hidden;
+ background:radial-gradient(90% 80% at 80% 20%,rgba(124,108,255,.18),transparent 70%),linear-gradient(155deg,#141320,#0a0a11);
+ border:1px solid rgba(255,255,255,.09);padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between}
+.rw-grab .rw-vbar{display:flex;align-items:center;justify-content:space-between;font-size:7.5px;color:rgba(255,255,255,.45)}
+.rw-grab .rw-vbar b{color:rgba(255,255,255,.8);font-weight:650}
+.rw-grab .rw-vtxt{position:relative;padding:8px 9px;border-radius:7px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.06);font-family:var(--mono)}
+.rw-grab .rw-vtxt b{display:block;font-size:10px;font-weight:700;color:#fff;letter-spacing:-.01em}
+.rw-grab .rw-vtxt small{display:block;font-size:7.8px;color:rgba(255,255,255,.52);margin-top:2px}
+.rw-grab .rw-box{position:absolute;inset:-2px;border-radius:8px;border:1.5px solid #b6aaff;background:rgba(124,108,255,.14);box-shadow:0 0 18px rgba(124,108,255,.38);opacity:0;overflow:hidden;animation:rwOcrBox 5s var(--ease) infinite}
+.rw-grab .rw-box::after{content:'';position:absolute;top:0;bottom:0;width:36%;background:linear-gradient(90deg,transparent,rgba(182,170,255,.42),transparent);animation:rwScan 5s ease-in-out infinite}
+@keyframes rwOcrBox{0%,10%{opacity:0;transform:scale(.92)}18%,82%{opacity:1;transform:none}90%,100%{opacity:0}}
+@keyframes rwScan{0%,16%{transform:translateX(-110%)}44%,100%{transform:translateX(320%)}}
+.rw-grab .rw-scrb{height:3px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.rw-grab .rw-scrb i{display:block;width:38%;height:100%;background:#7c6cff;border-radius:99px}
+
+/* 7. Real Smart Actions (ToastView with ActionChip pills from PeekViews.swift) */
+.rw-act .rw-toast-box{position:absolute;left:8px;right:8px;top:0;border-radius:0 0 14px 14px;padding:9px 9px 11px;
+ background:radial-gradient(80% 60% at 50% 0%,rgba(124,108,255,.22),transparent 78%),linear-gradient(180deg,#000,#0d0a1a);
+ border:1px solid rgba(255,255,255,.11);border-top:0;box-shadow:0 14px 28px rgba(0,0,0,.68)}
+.rw-act .rw-trow{display:flex;align-items:center;gap:7px}
+.rw-act .rw-appic{position:relative;width:24px;height:24px;border-radius:7px;background:linear-gradient(145deg,#34c759,#1a8f3d);display:grid;place-items:center;flex:none;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+.rw-act .rw-appic em{position:absolute;right:-3px;bottom:-3px;width:12px;height:12px;border-radius:50%;background:#7c6cff;border:1.5px solid #000;display:grid;place-items:center;font-style:normal;font-size:6.5px;color:#fff}
+.rw-act .rw-ttx{min-width:0;flex:1}
+.rw-act .rw-ttx b{display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;color:#fff}
+.rw-act .rw-ttx b span{font-size:6.5px;font-weight:800;letter-spacing:.05em;padding:1px 4.5px;border-radius:99px;background:rgba(124,108,255,.22);color:#c3b8ff}
+.rw-act .rw-ttx small{display:block;font-size:8px;color:rgba(255,255,255,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw-act .rw-chips{display:flex;gap:5px;margin-top:8px}
+.rw-act .rw-chips .rw-pill-v{height:21px;padding:0 9px;font-size:8.5px}
+.rw-act .rw-chips .rw-pill-g{height:21px;padding:0 9px;font-size:8.5px}
+.rw-act .rw-life{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.rw-act .rw-life i{display:block;height:100%;width:72%;background:linear-gradient(90deg,rgba(124,108,255,.2),#7c6cff,#fff)}
+.rw-act .rw-more{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:5px}
+.rw-act .rw-mrow{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:9px;background:rgba(255,255,255,.038);border:1px solid rgba(255,255,255,.075);font-size:8.5px}
+.rw-act .rw-mrow .sw{width:13px;height:13px;border-radius:4px;background:#7c6cff;border:1px solid rgba(255,255,255,.3);flex:none}
+.rw-act .rw-mrow .eq{width:13px;height:13px;border-radius:4px;background:rgba(124,108,255,.22);color:#b6aaff;display:grid;place-items:center;font-size:8.5px;font-weight:800;flex:none}
+.rw-act .rw-mrow b{font-family:var(--mono);font-size:8.2px;color:rgba(255,255,255,.82);font-weight:600}
+.rw-act .rw-mrow span{margin-left:auto;font-size:7.5px;font-weight:700;padding:2px 6px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);color:#c3b8ff}
+
+/* 8. Real Live Toasts (ToastView Color Swatch + Confirmation Orb + Dark Code) */
+.rw-toast .rw-nt{position:absolute;left:50%;top:0;transform:translateX(-50%);width:80px;height:19px;border-radius:0 0 13px 13px;
+ background:radial-gradient(80% 60% at 50% 0%,rgba(124,108,255,.24),transparent 78%),linear-gradient(180deg,#000,#0d0a1b);
+ border:1px solid rgba(255,255,255,.12);border-top:0;box-shadow:0 14px 30px rgba(0,0,0,.7);overflow:hidden;z-index:3;animation:rwToastN 4.8s var(--ease) infinite}
+.rw-toast .rw-nt-in{display:flex;align-items:center;gap:7px;padding:14px 10px 9px;opacity:0;animation:rwToastIn 4.8s infinite;white-space:nowrap}
+.rw-toast .rw-tsw{width:24px;height:24px;border-radius:7px;background:#7c6cff;border:1px solid rgba(255,255,255,.35);box-shadow:0 4px 12px rgba(124,108,255,.65);flex:none}
+.rw-toast .rw-ttx{min-width:0;flex:1}
+.rw-toast .rw-ttx b{display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:700;color:#fff}
+.rw-toast .rw-ttx b em{font-style:normal;font-size:6.5px;font-weight:850;padding:1px 4.5px;border-radius:99px;background:rgba(124,108,255,.32);border:1px solid rgba(182,170,255,.5);color:#fff}
+.rw-toast .rw-ttx small{display:block;font-family:var(--mono);font-size:7.5px;color:rgba(255,255,255,.58)}
+.rw-toast .rw-orb{position:relative;width:16px;height:16px;border-radius:50%;background:#34c759;color:#000;display:grid;place-items:center;font-size:8.5px;font-weight:900;box-shadow:0 0 10px rgba(52,199,89,.55);flex:none}
+.rw-toast .rw-orb::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:1.5px solid #34c759;animation:rwBurst 4.8s ease-out infinite}
+.rw-toast .rw-life{position:absolute;left:16px;right:16px;bottom:4px;height:2px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;opacity:0;animation:rwToastIn 4.8s infinite}
+.rw-toast .rw-life i{display:block;height:100%;background:linear-gradient(90deg,rgba(124,108,255,.2),#7c6cff,#fff);transform-origin:left;animation:rwTLife 4.8s linear infinite}
+@keyframes rwToastN{0%,22%{width:80px;height:19px}32%,82%{width:calc(100% - 16px);height:54px}92%,100%{width:80px;height:19px}}
+@keyframes rwToastIn{0%,28%{opacity:0}36%,78%{opacity:1}86%,100%{opacity:0}}
+@keyframes rwBurst{0%,34%{transform:scale(.6);opacity:0}38%{opacity:.8}54%,100%{transform:scale(1.85);opacity:0}}
+@keyframes rwTLife{0%,34%{transform:scaleX(1)}80%,100%{transform:scaleX(0)}}
+.rw-toast .rw-code{position:absolute;left:12px;right:12px;top:72px;bottom:12px;border-radius:10px;background:#0b0b12;border:1px solid rgba(255,255,255,.085);padding:9px 10px;font-family:var(--mono);font-size:8.2px;line-height:1.75;color:rgba(255,255,255,.55);overflow:hidden}
+.rw-toast .rw-code .hd{display:flex;align-items:center;gap:4px;margin-bottom:6px;font-family:inherit;font-size:7.5px;color:rgba(255,255,255,.38)}
+.rw-toast .rw-code .hd i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.2)}
+.rw-toast .rw-code .kw{color:#ff7ab2}.rw-toast .rw-code .pr{color:#b6aaff}
+.rw-toast .rw-code .hl{padding:1px 4px;border-radius:4px;color:#fff;animation:rwCodeSel 4.8s infinite}
+@keyframes rwCodeSel{0%,8%{background:transparent}14%,34%{background:rgba(109,140,255,.45)}42%,100%{background:transparent}}
 /* soon: auto-redact */
 .d-red .rdoc{position:absolute;left:26px;right:26px;top:52px;bottom:20px;border-radius:12px;background:#fff;color:#1d1d1f;padding:14px 16px;font-size:13px;line-height:2.1;font-weight:500}
 .d-red .s{position:relative;white-space:nowrap}
@@ -606,8 +771,8 @@ section{padding:120px 0;position:relative}
 /* interactive morphing notch */
 .pg-notch{position:absolute;left:50%;top:0;transform:translateX(-50%);width:154px;height:28px;background:#000;border-radius:0 0 13px 13px;z-index:25;box-shadow:0 0 0 1px rgba(255,255,255,.08);transition:width .52s cubic-bezier(.22,1.15,.36,1),height .52s cubic-bezier(.22,1.15,.36,1),border-radius .45s var(--ease),box-shadow .4s,opacity .35s;overflow:hidden}
 .pg-notch.gulp{width:196px;height:38px;box-shadow:0 0 0 1px rgba(168,156,255,.55),0 14px 40px rgba(124,108,255,.55)}
-.pg-notch.toast{width:430px;height:74px;border-radius:0 0 22px 22px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.8),0 10px 36px rgba(48,209,88,.22)}
-.pg-notch.open{width:640px;height:258px;border-radius:0 0 26px 26px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 34px 80px rgba(0,0,0,.88),0 14px 48px rgba(124,108,255,.32)}
+.pg-notch.toast{width:430px;height:74px;border-radius:0 0 22px 22px;background:radial-gradient(65% 42% at 50% 0%,rgba(124,108,255,.2),transparent 78%),linear-gradient(180deg,#000 0%,#05040a 50%,#0e0b1a 100%);box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.8),0 10px 36px rgba(48,209,88,.22)}
+.pg-notch.open{width:640px;height:258px;border-radius:0 0 26px 26px;background:radial-gradient(65% 42% at 50% 0%,rgba(124,108,255,.22),transparent 78%),linear-gradient(180deg,#000 0%,#05040a 48%,#0e0b1a 100%);box-shadow:0 0 0 1px rgba(255,255,255,.12),0 34px 80px rgba(0,0,0,.88),0 14px 48px rgba(124,108,255,.32)}
 .pg-notch.ghosted{opacity:0!important;pointer-events:none}
 .pg-notch-in{position:absolute;inset:0;padding:34px 18px 14px;opacity:0;transition:opacity .28s var(--ease);display:flex;flex-direction:column;justify-content:center}
 .pg-notch.toast .pg-notch-in,.pg-notch.open .pg-notch-in{opacity:1}
@@ -896,51 +1061,73 @@ Build complete! <span class="d">(38.21s)</span>
 
   <div id="np"><i class="ear l"></i><i class="ear r"></i><i class="nb" id="nbadge"></i>
     <div class="clip">
-      <div class="pn" style="width:752px">
+      <div class="pn" style="width:780px">
         <div class="sbar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="q" id="q0"></span><span class="car"></span><kbd>⌥</kbd><kbd>⌘</kbd></div>
-        <div class="ttl"><span>Windows · 6 open</span><span>let go to open</span></div>
+        <div class="htabs"><span class="htab on">Windows <em>6</em></span><span class="htab">Clipboard <em>128</em></span><span class="htab">Files <em>4</em></span><span class="htab">Fit</span><span class="htab">Ask</span></div>
+        <div class="ttl"><span>Windows · 6 open</span><span class="scpill">↑ Save &amp; Clear ⌘⇧S</span></div>
         <div class="wgrid" id="wgrid"></div>
+        <div class="hfoot"><span class="fbtn">Grab text <kbd>⌘G</kbd></span><span class="fbtn">Collect <kbd>⌘K</kbd></span><span class="fh"><span><kbd>↩</kbd> Switch</span><span><kbd>space</kbd> Preview</span><span><kbd>esc</kbd> Close</span></span></div>
       </div>
-      <div class="pn" style="width:600px">
+      <div class="pn" style="width:760px">
         <div class="sbar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="q" id="q1"></span><span class="car"></span><kbd>␣</kbd></div>
-        <div class="ttl"><span>Clipboard · 128 items</span><span>space to peek</span></div>
-        <div style="position:relative" id="crows">
-          <div class="csel" id="csel"></div>
-          <div class="crow"><span class="ic" style="--c:#0a84ff">@</span>maya@studio-nord.com<span class="m">2m</span></div>
-          <div class="crow"><span class="ic" style="--c:#bf5af2">⌁</span>figma.com/file/onboarding-v3<span class="m">9m</span></div>
-          <div class="crow"><span class="ic" style="--c:#ff453a">⌖</span>Rua Augusta 21, Lisbon<span class="m">21m</span></div>
-          <div class="crow"><span class="ic" style="--c:#30d158">#</span>INV-20931<span class="m">1h</span></div>
-          <div class="crow"><span class="ic" style="--c:#ff9f0a">“</span>Can we push the review to 4pm?<span class="m">2h</span></div>
-          <div class="peek" id="peek"><div class="minimap"><div class="park"></div><div class="rd" style="left:0;right:0;top:56px;height:6px;transform:rotate(-8deg)"></div><div class="rd" style="left:96px;top:-10px;width:6px;height:160px;transform:rotate(14deg)"></div><div class="river"></div><div class="pin"></div></div><p>Rua Augusta 21<small>Lisbon · copied from Messages</small></p></div>
+        <div class="htabs"><span class="htab">Windows <em>6</em></span><span class="htab on">Clipboard <em>128</em></span><span class="htab">Files <em>4</em></span><span class="htab">Fit</span><span class="htab">Ask</span><div class="hfilters"><span class="on">All</span><span>Pinned</span><span>Links</span><span>Images</span></div></div>
+        <div class="csplit">
+          <div class="chero">
+            <div class="chero-hd"><span class="src" id="chSrc">@</span><span id="chApp">Mail</span><small id="chTime">2m</small></div>
+            <div class="chero-stage">
+              <div class="chero-view" id="chViewA">
+                <span class="cv-tag">Email · Mail</span>
+                <div class="cv-txt">maya@studio-nord.com</div>
+                <div class="cv-sub">20 chars · Copied 2m ago<br>Ready to paste with ↩</div>
+              </div>
+              <div class="chero-view addrv" id="peek" style="opacity:0">
+                <span class="cv-tag">Address detected</span>
+                <div class="cv-txt">Rua Augusta 21, Lisbon</div>
+                <div class="cv-sub">Baixa · 1100-048 Lisboa, Portugal</div>
+                <div class="cv-meta"><i></i>Messages · 21m ago · Smart Actions ready</div>
+              </div>
+            </div>
+            <div class="chero-chips" id="chSmart"><span>New Email</span></div>
+            <div class="chero-acts"><span class="pbtn">Paste ↩</span><span class="cbtn">Copy</span></div>
+          </div>
+          <div style="position:relative" id="crows">
+            <div class="csel" id="csel"></div>
+            <div class="crow"><span class="ic" style="--c:linear-gradient(135deg,#4f8cff,#2563eb)">@</span><div class="tx"><b>maya@studio-nord.com</b><small>Email · Mail · 2m</small></div></div>
+            <div class="crow"><span class="ic" style="--c:linear-gradient(135deg,#b6aaff,#7c6cff)">⌁</span><div class="tx"><b>figma.com/file/onboarding-v3</b><small>Link · Figma · 9m</small></div></div>
+            <div class="crow"><span class="ic" style="--c:linear-gradient(135deg,#ff6b6b,#e5483b)">⌖</span><div class="tx"><b>Rua Augusta 21, Lisbon</b><small>Address · Messages · 21m</small></div></div>
+            <div class="crow"><span class="ic" style="--c:linear-gradient(135deg,#45e57c,#24b854)">#</span><div class="tx"><b>INV-20931</b><small>9 chars · Numbers · 1h</small></div></div>
+            <div class="crow"><span class="ic" style="--c:linear-gradient(135deg,#fbbf24,#d97706)">“</span><div class="tx"><b>Can we push the review to 4pm?</b><small>30 chars · Slack · 2h</small></div></div>
+          </div>
         </div>
+        <div class="hfoot"><span class="fbtn">Grab text <kbd>⌘G</kbd></span><span class="fbtn">Collect <kbd>⌘K</kbd></span><span class="fh"><span><kbd>↩</kbd> Paste</span><span><kbd>space</kbd> Preview</span><span><kbd>esc</kbd> Close</span></span></div>
       </div>
-      <div class="pn" style="width:620px">
-        <div class="ttl" style="margin-top:2px"><span>Shelf · drag anywhere</span><span id="shn">3 files</span></div>
+      <div class="pn" style="width:660px">
+        <div class="ttl" style="margin-top:2px"><span>Hold on Shelf · Drag anywhere</span><span id="shn">3 files</span></div>
         <div class="shelf">
-          <div class="ft slot">Drop here<div class="newf" id="newf"><div class="docic" style="--c:#e5483b"><span>PDF</span></div>invoice-may.pdf</div></div>
-          <div class="ft"><div class="docic" style="--c:#0a84ff"><span>KEY</span></div>pitch.key</div>
-          <div class="ft"><div class="docic" style="--c:#30a14e"><span>NUM</span></div>budget.numbers</div>
-          <div class="ft"><div class="docic img"></div>lisbon-01.heic</div>
+          <div class="ft slot">Drop to Hold<div class="newf" id="newf"><div class="docic" style="--c:#e5483b"><span>PDF</span></div>invoice-may.pdf<small>184 KB</small></div></div>
+          <div class="ft"><div class="docic" style="--c:#0a84ff"><span>KEY</span></div>pitch.key<small>12.4 MB</small></div>
+          <div class="ft"><div class="docic" style="--c:#30a14e"><span>NUM</span></div>budget.numbers<small>420 KB</small></div>
+          <div class="ft"><div class="docic img"></div>lisbon-01.heic<small>3.8 MB</small></div>
         </div>
       </div>
-      <div class="pn" style="width:600px">
-        <div class="ttl" style="margin-top:2px"><span>Collecting · paste in order</span><span class="cn" id="cn">0</span></div>
-        <div class="cl-chips"><span class="cc"><b>1</b>Maya Chen</span><span class="cc"><b>2</b>maya@studio-nord.com</span><span class="cc"><b>3</b>Lisbon</span></div>
+      <div class="pn" style="width:650px">
+        <div class="cl-hd"><span class="cl-ring" id="cn">0</span><span>Queued · each ⌘V pastes the next</span><span class="cl-auto">AUTO</span><span class="cl-done">✓ Done</span></div>
+        <div class="cl-chips"><span class="cc"><b>1</b><span>Maya Chen<em>NEXT · ⌘V</em></span></span><span class="cc"><b>2</b><span>maya@studio-nord.com</span></span><span class="cc"><b>3</b><span>Lisbon</span></span></div>
       </div>
       <div class="pn" style="width:520px">
-        <div class="ttl" style="margin-top:2px"><span>Grab · text from pixels</span><span class="soonb" style="color:#a6f0b8;background:rgba(48,209,88,.16)">⌥⌘G</span></div>
+        <div class="ttl" style="margin-top:2px"><span>Grab OCR · On-device Vision</span><span class="soonb" style="color:#7cf29c;background:rgba(52,199,89,.16)">⌥⌘G</span></div>
         <div class="gls"><div class="gl" id="g0"></div><div class="gl" id="g1"></div><div class="gl" id="g2"></div></div>
         <div class="gok" id="gok">✓ Copied 3 lines</div>
       </div>
       <div class="pn" style="width:640px">
-        <div class="ttl" style="margin-top:2px"><span>Smart actions · you copied a sum</span><span>⌘↩ copies the answer</span></div>
-        <div class="sbar"><span style="color:#c3b8ff">=</span><span class="q" id="askq"></span><span class="car"></span></div>
+        <div class="ttl" style="margin-top:2px"><span>Smart actions · Math detected</span><span>⌘↩ copies the answer</span></div>
+        <div class="sbar"><span style="color:#b6aaff">=</span><span class="q" id="askq"></span><span class="car"></span></div>
         <div class="ans" id="ans"></div>
       </div>
-      <div class="pn" style="width:600px">
-        <div class="ttl" style="margin-top:2px"><span>Smart actions · you copied an address</span><span>⌘↩ runs the first</span></div>
+      <div class="pn" style="width:620px">
+        <div class="ttl" style="margin-top:2px"><span>Smart actions · Address detected</span><span>⌘↩ runs Directions</span></div>
         <div class="sa"><div class="l"><div class="sachip" id="sachip">⌖ Rua Augusta 21, Lisbon</div>
-          <div class="sabtns" id="sabtns"><span><i style="--c:#0a84ff">↱</i>Directions</span><span><i style="--c:#30d158">➤</i>Open in Maps</span></div></div>
+          <div class="sabtns" id="sabtns"><span><i style="--c:rgba(255,255,255,.22)">↱</i>Directions</span><span><i style="--c:#34c759">➤</i>Open in Maps</span></div></div>
           <div class="minimap" id="samap"><div class="park"></div><div class="rd" style="left:0;right:0;top:70px;height:6px;transform:rotate(-8deg)"></div><div class="rd" style="left:86px;top:-10px;width:6px;height:200px;transform:rotate(14deg)"></div><div class="river" style="height:46px"></div><div class="pin" style="left:80px;top:58px"></div></div></div>
       </div>
       <div class="pn" style="width:320px;padding-top:40px"><div class="hintp">Hold <kbd>⌥</kbd><kbd>⌘</kbd> to open Hold</div></div>
@@ -1007,7 +1194,7 @@ Build complete! <span class="d">(38.21s)</span>
         <!-- MODE 2: Fit for Discord (Real Discord size limit → Drop into Hold Fit → Solved!) -->
         <div class="pg-scene" id="pgFit">
           <div class="pg-disc" id="pgDisc">
-            <div style="font-size:24px" id="pgDiscIcon">🚫</div>
+            <div id="pgDiscIcon" style="width:36px;height:36px;margin:0 auto;border-radius:10px;background:rgba(255,69,58,.16);border:1px solid rgba(255,69,58,.38);display:grid;place-items:center;color:#ff6961"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".8" fill="currentColor" stroke="none"/></svg></div>
             <h5 id="pgDiscTitle">Uh oh, this file exceeds the size limit.</h5>
             <p id="pgDiscSub"><b>demo-4k.mov (48.2 MB)</b> — The max file size is 10 MB. Upgrade to Discord Nitro to upload larger files.</p>
             <span class="nitro" id="pgDiscBadge">48.2 MB &gt; 10 MB Discord limit</span>
@@ -1160,22 +1347,173 @@ Build complete! <span class="d">(38.21s)</span>
       </div>
 
       <div class="launch">
-        <article class="bc sm rv"><div class="demo l-win"><div class="pnl"><div class="lqi">⌕ <span>inv</span></div><div class="tiles"><i style="--g:linear-gradient(135deg,#2f6bff,#8b5cf6)"></i><i class="hit"></i><i style="--g:linear-gradient(135deg,#ea580c,#ffb15a)"></i><i style="--g:linear-gradient(135deg,#0a64e0,#5aa9ff)"></i><i style="--g:linear-gradient(135deg,#6d28d9,#b07cff)"></i><i style="--g:linear-gradient(135deg,#be123c,#ff7a6b)"></i></div></div></div>
-          <h4>Windows <small class="now">AT LAUNCH</small></h4><p>Every open window as a live preview. Type three letters and jump straight there, or hit ⌘W to close.</p></article>
-        <article class="bc sm rv"><div class="demo d-sess"><div class="wins"><i style="--g:linear-gradient(135deg,#2f6bff,#8b5cf6);--tx:52px;--ty:-60px"></i><i style="--g:linear-gradient(135deg,#ea580c,#ffb15a);--tx:-52px;--ty:-60px"></i><i style="--g:linear-gradient(135deg,#15803d,#5ee08a);--tx:52px;--ty:-110px"></i><i style="--g:linear-gradient(135deg,#be123c,#ff7a6b);--tx:-52px;--ty:-110px"></i></div><div class="sc">◆ Saved · Desktop cleared</div></div>
-          <h4>Moments <small class="now">AT LAUNCH</small></h4><p>⌘⇧S saves every window &amp; browser tab, pulls them into the notch to clear your desktop, and restores everything in one click.</p></article>
-        <article class="bc sm rv"><div class="demo l-clip"><div class="pnl"><div class="sel"></div><div class="r"><b style="--c:#0a84ff">@</b><i style="width:62%"></i></div><div class="r"><b style="--c:#bf5af2">⌁</b><i style="width:74%"></i></div><div class="r"><b style="--c:#ff453a">⌖</b><i style="width:50%"></i></div><div class="r"><b style="--c:#30d158">#</b><i style="width:36%"></i></div></div><div class="pk"><div class="mp"></div><i></i><i style="width:50%"></i></div></div>
-          <h4>Clipboard <small class="now">AT LAUNCH</small></h4><p>Everything you copied — text, links, images, files — searchable and pinnable. Peek with Space, paste with ↩.</p></article>
-        <article class="bc sm rv"><div class="demo l-shelf"><div class="pnl"><div class="row"><span class="t"><div class="docic" style="--c:#0a84ff"><span>KEY</span></div></span><span class="t"><div class="docic img"></div></span><span class="t slot"></span></div></div><div class="fall"><div class="docic" style="--c:#e5483b"><span>PDF</span></div></div><div class="cap3">Drag up to park · drag out to use</div></div>
-          <h4>Files Shelf <small class="now">AT LAUNCH</small></h4><p>Drop files onto the left side of the notch to hold them across spaces, and drag them out into any app.</p></article>
-        <article class="bc sm rv"><div class="demo l-col"><div class="c3"><span><b>1</b>Maya</span><span><b>2</b>maya@…</span><span><b>3</b>Lisbon</span></div><div class="fm"><i></i><i></i><i></i></div><div class="kb">⌘V ⌘V ⌘V</div></div>
-          <h4>Auto-Collect <small class="now">AT LAUNCH</small></h4><p>Copy a few things in a row and Hold lines them up automatically. Each ⌘V pastes the next one in order.</p></article>
-        <article class="bc sm rv"><div class="demo d-grab"><div class="ph"><b>SUNSET MENU</b><span>Served from 7pm · rooftop</span><i></i></div><div class="sel"></div><div class="mn"><div class="in" style="padding-top:28px">✓ Copied “Sunset menu · 7pm”</div></div></div>
-          <h4>Grab OCR <small class="now">AT LAUNCH</small></h4><p>⌥⌘G, drag over any image, video, locked PDF, or QR code — Hold reads and copies it 100% on-device.</p></article>
-        <article class="bc sm rv"><div class="demo d-act"><div class="mn"></div><div class="chip">⌖ Rua Augusta 21, Lisbon</div><div class="arrow"></div><div class="acts"><span><i style="--c:#0a84ff">↱</i>Directions</span><span><i style="--c:#30d158">➤</i>Maps</span></div><div class="cap2">Copy an address. Hold offers what's next.</div></div>
-          <h4>Smart actions <small class="now">AT LAUNCH</small></h4><p>Copy an address, hex color, phone number, date, JSON, or sum and the obvious next step is one click away.</p></article>
-        <article class="bc sm rv"><div class="demo l-toast"><div class="nt"><b>✓</b><span>Copied · maya@studio.co</span></div><div class="doc2"><i></i><i></i><i></i><i></i></div></div>
-          <h4>Live toasts <small class="now">AT LAUNCH</small></h4><p>A quiet confirmation pill right under the notch with hex swatches and quick actions — never copy twice to be sure.</p></article>
+        <article class="bc sm rv">
+          <div class="demo rw-win">
+            <div class="rw-pnl">
+              <div class="rw-sq"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><b>inv</b><span class="car"></span><small>⌘1</small></div>
+              <div class="rw-hdr"><span>Windows · 6</span><span class="rw-pill-v">↑ Save &amp; Clear</span></div>
+              <div class="rw-grid">
+                <div class="rw-wc"><div class="rw-th"><div class="tb"><i></i><i></i><i></i></div><div class="ln" style="width:72%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:54%"></div></div><div class="rw-lb"><i style="--c:#0a84ff"></i>Safari</div></div>
+                <div class="rw-wc hit"><div class="rw-th num"><div class="tb"><i></i><i></i><i></i></div><div class="gr"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="rw-lb"><i style="--c:#34c759"></i>Numbers</div></div>
+                <div class="rw-wc"><div class="rw-th xc"><div class="tb"><i></i><i></i><i></i></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:45%"></div></div><div class="rw-lb"><i style="--c:#5e5ce6"></i>Xcode</div></div>
+                <div class="rw-wc"><div class="rw-th trm"><div class="tb"><i></i><i></i><i></i></div><div class="ln"></div><div class="ln" style="width:76%"></div></div><div class="rw-lb"><i style="--c:#2c2c34"></i>Terminal</div></div>
+                <div class="rw-wc"><div class="rw-th"><div class="tb"><i></i><i></i><i></i></div><div class="ln" style="width:60%;background:#ffd60a"></div><div class="ln" style="width:82%"></div></div><div class="rw-lb"><i style="--c:#ffd60a"></i>Notes</div></div>
+                <div class="rw-wc"><div class="rw-th"><div class="tb"><i></i><i></i><i></i></div><div class="ln" style="width:84%"></div><div class="ln" style="width:52%"></div></div><div class="rw-lb"><i style="--c:#38bdf8"></i>Mail</div></div>
+              </div>
+            </div>
+          </div>
+          <h4>Windows <small class="now">AT LAUNCH</small></h4>
+          <p>Every open window as a live preview. Type three letters and jump straight there, or hit ⌘W to close.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-mom">
+            <div class="rw-pnl">
+              <div class="rw-hdr"><span>Saved Moments · 2</span><kbd>⌘⇧S</kbd></div>
+              <div class="rw-sr sel">
+                <div class="rw-fan"><i style="--c:linear-gradient(145deg,#38bdf8,#0284c7)">S</i><i style="--c:linear-gradient(145deg,#6366f1,#4338ca)">X</i><i style="--c:linear-gradient(145deg,#e11d48,#9f1239)">#</i></div>
+                <div class="tx"><b>Launch Sprint</b><small>6 windows · 23 tabs</small></div>
+                <span class="rw-pill-v">Restore</span>
+              </div>
+              <div class="rw-sr">
+                <div class="rw-fan"><i style="--c:linear-gradient(145deg,#a855f7,#6d28d9)">F</i><i style="--c:linear-gradient(145deg,#38bdf8,#2563eb)">M</i><i style="--c:linear-gradient(145deg,#f59e0b,#d97706)">N</i></div>
+                <div class="tx"><b>Design Review</b><small>4 windows · 11 tabs</small></div>
+                <span class="dotb">•••</span>
+              </div>
+              <div class="rw-ft"><span>Pulls desktop into notch</span><span>1-click restore</span></div>
+            </div>
+          </div>
+          <h4>Moments <small class="now">AT LAUNCH</small></h4>
+          <p>⌘⇧S saves every window &amp; browser tab, pulls them into the notch to clear your desktop, and restores everything in one click.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-clip">
+            <div class="rw-pnl">
+              <div class="rw-fbar"><span class="on">All</span><span>Pinned</span><span>Links</span><small>⌘2</small></div>
+              <div class="rw-sp">
+                <div class="rw-ch">
+                  <div class="hd"><span>Figma</span><small>2m</small></div>
+                  <div class="rw-sw"></div>
+                  <div class="rw-hex"><b>#7C6CFF</b><small>rgb(124,108,255)</small></div>
+                  <div class="acts"><span class="rw-pill-v">Paste</span><span class="rw-pill-g">Copy</span></div>
+                </div>
+                <div class="rw-rows">
+                  <div class="rw-cr sel"><span class="ic" style="--c:#7c6cff"></span><div class="tx"><b>#7C6CFF</b><small>Color · Figma</small></div></div>
+                  <div class="rw-cr"><span class="ic" style="--c:linear-gradient(145deg,#6d8cff,#3b5bdb)">⌁</span><div class="tx"><b>hold.app/v1</b><small>Link · Safari</small></div></div>
+                  <div class="rw-cr"><span class="ic" style="--c:rgba(255,255,255,.1)">¶</span><div class="tx"><b>Rua Augusta 21</b><small>24 chars · Maps</small></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h4>Clipboard <small class="now">AT LAUNCH</small></h4>
+          <p>Everything you copied — text, links, images, hex colors — with live side-by-side preview, pin, and 1-click paste.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-shelf">
+            <div class="rw-pnl">
+              <div class="rw-sp">
+                <div class="rw-fh">
+                  <div class="rw-ring"><div class="rw-ring-in"><div class="rw-fdoc">PDF</div></div></div>
+                  <div class="rw-fn">invoice-may.pdf</div>
+                  <div class="rw-sz">18.4 MB</div>
+                  <div class="acts"><span class="rw-pill-v">Fit</span><span class="rw-pill-g">Open</span></div>
+                </div>
+                <div class="rw-ftiles">
+                  <div class="rw-ft sel"><span class="fi"><span style="--c:#e5483b">PDF</span></span><div class="tx"><b>invoice-may.pdf</b><small>18.4 MB</small></div></div>
+                  <div class="rw-ft"><span class="fi"><span style="--c:#0a84ff">KEY</span></span><div class="tx"><b>pitch-v4.key</b><small>12.1 MB</small></div></div>
+                  <div class="rw-ft drop">+ Drop files to hold</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h4>Files Shelf <small class="now">AT LAUNCH</small></h4>
+          <p>Drop files onto the left side of the notch to hold them across spaces, Fit to any limit, or drag straight out.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-col">
+            <div class="rw-tray">
+              <div class="rw-thd"><span class="rw-pr">2</span><span>2 left · next ⌘V</span><span class="rw-auto">AUTO</span><span class="rw-dn">Done</span></div>
+              <div class="rw-chips">
+                <span class="rw-chp ok"><i>✓</i><span>Maya</span></span>
+                <span class="rw-chp nxt"><i>2</i><span>maya@co<em>NEXT · ⌘V</em></span></span>
+                <span class="rw-chp"><i>3</i><span>Lisbon</span></span>
+              </div>
+            </div>
+            <div class="rw-form">
+              <div class="rw-f"><small>Name</small><b>Maya Chen</b><span class="ck">✓</span></div>
+              <div class="rw-f act"><small>Email</small><b>maya@studio.co</b><span class="kb">⌘V</span></div>
+              <div class="rw-f"><small>City</small><b style="color:rgba(255,255,255,.28)">Waiting…</b></div>
+            </div>
+          </div>
+          <h4>Auto-Collect <small class="now">AT LAUNCH</small></h4>
+          <p>Copy a few things in a row and Hold lines them up automatically. Each ⌘V pastes the next one in order.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-grab">
+            <div class="rw-nt">
+              <div class="rw-nt-in">
+                <span class="rw-nt-ic"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M7 12h10"/></svg></span>
+                <div class="rw-nt-tx"><b>Text grabbed <em>OCR</em></b><small>Rua Augusta 21, Lisbon</small></div>
+                <span class="rw-orb">✓</span>
+              </div>
+              <div class="rw-life"><i></i></div>
+            </div>
+            <div class="rw-vid">
+              <div class="rw-vbar"><b>Keynote · Video Frame</b><span>01:14</span></div>
+              <div class="rw-vtxt"><b>Rua Augusta 21, Lisbon</b><small>Vision OCR · 100% on-device</small><div class="rw-box"></div></div>
+              <div class="rw-scrb"><i></i></div>
+            </div>
+          </div>
+          <h4>Grab OCR <small class="now">AT LAUNCH</small></h4>
+          <p>⌥⌘G, drag over any image, video, locked PDF, or QR code — Hold reads and copies it 100% on-device.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-act">
+            <div class="rw-toast-box">
+              <div class="rw-trow">
+                <span class="rw-appic"><svg width="12" height="12" viewBox="0 0 24 24" fill="#fff"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><em>⌖</em></span>
+                <div class="rw-ttx"><b>Copied <span>ADDRESS</span></b><small>Rua Augusta 21, Lisbon</small></div>
+              </div>
+              <div class="rw-chips">
+                <span class="rw-pill-v">↱ Directions</span>
+                <span class="rw-pill-g">Open in Maps</span>
+              </div>
+              <div class="rw-life"><i></i></div>
+            </div>
+            <div class="rw-more">
+              <div class="rw-mrow"><span class="sw"></span><b>#7C6CFF</b><span>Copy RGB</span></div>
+              <div class="rw-mrow"><span class="eq">=</span><b>2,750 + 3,400</b><span>= 6,150</span></div>
+            </div>
+          </div>
+          <h4>Smart actions <small class="now">AT LAUNCH</small></h4>
+          <p>Copy an address, hex color, phone number, date, JSON, or sum and the obvious next step is one click away.</p>
+        </article>
+
+        <article class="bc sm rv">
+          <div class="demo rw-toast">
+            <div class="rw-nt">
+              <div class="rw-nt-in">
+                <span class="rw-tsw"></span>
+                <div class="rw-ttx"><b>Color copied <em>HEX</em></b><small>#7C6CFF · rgb(124,108,255)</small></div>
+                <span class="rw-orb">✓</span>
+              </div>
+              <div class="rw-life"><i></i></div>
+            </div>
+            <div class="rw-code">
+              <div class="hd"><i></i><i></i><i></i><span style="margin-left:4px">Theme.swift</span></div>
+              <div><span class="kw">static let</span> <span class="pr">accent</span> =</div>
+              <div>&nbsp;&nbsp;Color(hex: <span class="hl">#7C6CFF</span>)</div>
+              <div><span class="kw">static let</span> <span class="pr">surface</span> = <span style="color:rgba(255,255,255,.35)">0x0E0B1A</span></div>
+            </div>
+          </div>
+          <h4>Live toasts <small class="now">AT LAUNCH</small></h4>
+          <p>A quiet confirmation pill right under the notch with hex swatches and quick actions — never copy twice to be sure.</p>
+        </article>
       </div>
     </div>
   </div>
@@ -1415,9 +1753,12 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
   const discSub = document.getElementById('pgDiscSub');
   const discBadge = document.getElementById('pgDiscBadge');
 
+  const DISC_ERR_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".8" fill="currentColor" stroke="none"/></svg>';
+  const DISC_OK_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/></svg>';
+
   function resetFitScene() {
     if (discCard) discCard.classList.remove('solved');
-    if (discIcon) discIcon.textContent = '🚫';
+    if (discIcon) { discIcon.innerHTML = DISC_ERR_SVG; discIcon.style.background = 'rgba(255,69,58,.16)'; discIcon.style.borderColor = 'rgba(255,69,58,.38)'; discIcon.style.color = '#ff6961'; }
     if (discTitle) discTitle.textContent = 'Uh oh, this file exceeds the size limit.';
     if (discSub) discSub.innerHTML = '<b>demo-4k.mov (48.2 MB)</b> — The max file size is 10 MB. Upgrade to Discord Nitro to upload larger files.';
     if (discBadge) discBadge.textContent = '48.2 MB > 10 MB Discord limit';
@@ -1469,7 +1810,7 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
           if (arc) { arc.style.stroke = '#30d158'; arc.style.strokeDashoffset = btn.dataset.dash; }
           if (st) { st.style.color = '#7cf29c'; st.textContent = `✓ Fits ${app} · ${pct}`; }
           if (discCard) discCard.classList.add('solved');
-          if (discIcon) discIcon.textContent = '✅';
+          if (discIcon) { discIcon.innerHTML = DISC_OK_SVG; discIcon.style.background = 'rgba(52,199,89,.18)'; discIcon.style.borderColor = 'rgba(52,199,89,.42)'; discIcon.style.color = '#4ce075'; }
           if (discTitle) discTitle.textContent = `Sent to ${app} — no Nitro needed.`;
           if (discSub) discSub.innerHTML = `<b>demo-4k (fit).mp4 (${target} MB)</b> compressed locally on your Mac and dragged straight out of Hold.`;
           if (discBadge) discBadge.textContent = `✓ ${target} MB · Saved ${pct.replace('-', '')} on-device`;
@@ -1795,27 +2136,37 @@ const tr = (el, v) => sty(el, 'transform', v);
 const q0 = $('#q0'), cards = $$('#wgrid .wc');
 function ch0(x, act) {
   const k = x < 2 ? eo(seg(x, .06, .4)) : 1 - eo(seg(x, 2.06, 2.3));
-  if (act) notch(0, 752, 446, k);
+  if (act) notch(0, 780, 514, k);
   txt(q0, typed('inv', seg(x, 1.08, 1.4)));
   const f = eio(seg(x, 1.42, 1.65));
   cards.forEach((c, i) => {
     const a = seg(x, .2 + .05 * i, .5 + .05 * i), hit = c.classList.contains('hit');
     op(c, a * (hit ? 1 : 1 - .85 * f));
     tr(c, `translateY(${((1 - eo(a)) * 16).toFixed(1)}px) scale(${(hit ? 1 + .04 * f : 1 - .05 * f).toFixed(3)})`);
-    if (hit) { sty(c, 'background', `rgba(79,140,255,${(.05 + .25 * f).toFixed(3)})`); sty(c, 'boxShadow', f > 0 ? `0 0 0 ${(2.5 * f).toFixed(2)}px #4f8cff, 0 0 ${(34 * f).toFixed(1)}px rgba(79,140,255,${(.5 * f).toFixed(2)})` : 'none'); }
+    if (hit) { sty(c, 'background', `rgba(109,140,255,${(.042 + .24 * f).toFixed(3)})`); sty(c, 'boxShadow', f > 0 ? `0 0 0 ${(2.2 * f).toFixed(2)}px #6d8cff, 0 0 ${(30 * f).toFixed(1)}px rgba(109,140,255,${(.45 * f).toFixed(2)})` : 'none'); }
   });
   return k;
 }
-/* chapter 2: clipboard */
-const q1 = $('#q1'), csel = $('#csel'), peek = $('#peek'), paste = $('#paste'), crows = $$('#crows .crow');
+/* chapter 2: real two-column split Clipboard (ClipHeroCard + ClipRow) */
+const q1 = $('#q1'), csel = $('#csel'), peek = $('#peek'), chViewA = $('#chViewA'), chApp = $('#chApp'), chTime = $('#chTime'), chSrc = $('#chSrc'), chSmart = $('#chSmart'), paste = $('#paste'), crows = $$('#crows .crow');
 function ch1(x, act) {
   const k = x < 2 ? eo(seg(x, .06, .4)) : 1 - eo(seg(x, 2.06, 2.3));
-  if (act) notch(1, 600, 392, k);
+  if (act) notch(1, 760, 488, k);
   crows.forEach((r, i) => { const a = seg(x, .2 + .05 * i, .45 + .05 * i); op(r, a); tr(r, `translateY(${((1 - eo(a)) * 12).toFixed(1)}px)`); });
   op(csel, seg(x, .45, .55));
   txt(q1, typed('lis', seg(x, 1.05, 1.3)));
-  tr(csel, `translateY(${(L(0, 2, eio(seg(x, 1.3, 1.48))) * 48).toFixed(1)}px)`);
-  const pk = seg(x, 1.48, 1.66); op(peek, pk); tr(peek, `translateX(${((1 - eo(pk)) * -30).toFixed(1)}px) scale(${L(.9, 1, eob(pk)).toFixed(3)})`);
+  const selPos = L(0, 2, eio(seg(x, 1.3, 1.48)));
+  tr(csel, `translateY(${(selPos * 56).toFixed(1)}px)`);
+  const pk = seg(x, 1.42, 1.62);
+  op(peek, pk); op(chViewA, 1 - pk);
+  const isAddr = x > 1.45;
+  txt(chApp, isAddr ? 'Messages' : 'Mail');
+  txt(chTime, isAddr ? '21m' : '2m');
+  txt(chSrc, isAddr ? '⌖' : '@');
+  if (chSmart && chSmart._a !== isAddr) {
+    chSmart._a = isAddr;
+    chSmart.innerHTML = isAddr ? '<span>↱ Directions</span><span>Open in Maps</span>' : '<span>New Email</span>';
+  }
   const done = x > 2.3; txt(paste, done ? 'Rua Augusta 21, Lisbon' : '');
   sty(paste, 'background', `rgba(245,197,66,${done ? (.5 * (1 - seg(x, 2.3, 2.7))).toFixed(3) : 0})`);
   return k;
@@ -1840,7 +2191,7 @@ function ch2(x, act) {
   const nf = seg(x, 1.02, 1.14); op(newf, nf); tr(newf, `scale(${L(.7, 1, eob(nf)).toFixed(3)})`);
   txt(shn, (x > 1.02 ? 4 : 3) + ' files');
   const k = x < 1.2 ? eo(seg(x, .5, .68)) : x < 2 ? 1 - eo(seg(x, 1.3, 1.5)) : x < 2.4 ? eo(seg(x, 2.1, 2.28)) : 1 - eo(seg(x, 2.45, 2.65));
-  if (act) { notch(2, 620, 206, k); op(nbadge, x > 1.3 && x < 2.4 ? (1 - k) : 0); } else op(nbadge, 0);
+  if (act) { notch(2, 660, 212, k); op(nbadge, x > 1.3 && x < 2.4 ? (1 - k) : 0); } else op(nbadge, 0);
   const a = seg(x, 2.68, 2.78); op(att, a); tr(att, `scale(${L(.8, 1, eob(a)).toFixed(3)})`);
   return k;
 }
@@ -1849,7 +2200,7 @@ const cps = $$('#nB .cp'), chips = $$('#np .cc'), fields = $$('#pgB .ff'), cn = 
 const PH = fields.map(f => f.firstChild.nodeValue);
 function ch3(x, act) {
   const k = x < 2.5 ? eo(seg(x, .05, .18)) : 1 - eo(seg(x, 2.75, 2.92));
-  if (act) notch(3, 600, 148, k);
+  if (act) notch(3, 650, 152, k);
   let n = 0;
   cps.forEach((el, i) => {
     const a = .12 + .25 * i;
