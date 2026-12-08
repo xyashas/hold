@@ -1061,9 +1061,9 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
     /// How many columns a grid section lays out at the panel's current width
     /// (mirrors the adaptive GridItems in PanelView).
     private func columns(_ style: SectionStyle) -> Int {
-        let width = targetSize(.open).width - 48
+        let width = targetSize(.open).width - 40
         switch style {
-        case .cards: return max(1, Int((width + 14) / (196 + 14)))
+        case .cards: return max(1, Int((width + 12) / (184 + 12)))
         case .sessionCards, .tiles: return 2
         case .rows: return 1
         }
@@ -1405,13 +1405,14 @@ enum CellAction { case activate, copy, pin, remove, reveal, rename, close, quit,
         }
     }
 
-    /// Sizes the (transparent) window to hold every given state plus room for the shadow,
-    /// anchored to the top edge and centred on the notch.
+    /// Sizes the (transparent) window to hold every given state plus room for the floating
+    /// hardware satellite orbs and soft ambient shadow, centred on the notch.
     private func layoutWindow(for modes: [NotchMode]) {
         let sizes = modes.map(targetSize)
-        let pad: CGFloat = modes.contains(.open) ? 70 : 36
-        let w = (sizes.map(\.width).max() ?? 0) + 2 * Theme.Notch.earOpen + 2 * pad
-        let h = (sizes.map(\.height).max() ?? 0) + pad * 1.4
+        let padX: CGFloat = modes.contains(.open) ? (Theme.Notch.orbSize + Theme.Notch.orbGap + 34) : 36
+        let padY: CGFloat = modes.contains(.open) ? 68 : 44
+        let w = (sizes.map(\.width).max() ?? 0) + 2 * Theme.Notch.earOpen + 2 * padX
+        let h = (sizes.map(\.height).max() ?? 0) + padY
         let W = (w / 2).rounded(.up) * 2
         panel.setFrame(NSRect(x: geometry.notchRect.midX - W / 2, y: geometry.screenFrame.maxY - h, width: W, height: h),
                        display: true)

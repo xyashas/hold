@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The full notch panel: clean global search across all 4 tabs, 4 focused tabs
-/// (Windows, Clipboard, Files, Fit) unified by Fit's calm two-column obsidian card aesthetic,
-/// and a sleek bottom utility bar with clickable tools + quiet shortcuts.
+/// Hold's Cupertino-hardware notch interior:
+/// Top monochrome segmented tab rail, borderless Spotlight search strip,
+/// two-column matte graphite stages, and a whisper-quiet keyboard legend
+/// (while Grab, Collect, Save & Clear, and Settings orbit outside as floating hardware orbs).
 struct PanelView: View {
     @ObservedObject var c: NotchController
     @EnvironmentObject var windows: WindowService
@@ -37,16 +38,6 @@ struct PanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(
-                text: $c.query,
-                focusToken: c.focusToken,
-                autoFocus: c.tab != .ask,
-                placeholder: searchPlaceholder,
-                matchCount: isSearching ? (c.flat.count + matchingFitPresets.count) : nil
-            )
-            .padding(.top, c.geometry.notchSize.height + 12)
-            .modifier(StaggerIn(index: 0, on: c.contentVisible))
-
             TabBar(
                 tab: $c.tab,
                 clipFilter: $c.clipFilter,
@@ -54,13 +45,27 @@ struct PanelView: View {
                 fitEnabled: settings.fitEnabled,
                 askEnabled: settings.askEnabled,
                 isSearching: isSearching,
+                matchCount: isSearching ? (c.flat.count + matchingFitPresets.count) : nil,
                 onSelectTab: { newTab in
                     if isSearching { c.query = "" }
                     withAnimation(Theme.Motion.select) { c.tab = newTab }
                 }
             )
-            .padding(.top, 12)
+            .padding(.top, c.geometry.notchSize.height + 6)
+            .modifier(StaggerIn(index: 0, on: c.contentVisible))
+
+            SearchField(
+                text: $c.query,
+                focusToken: c.focusToken,
+                autoFocus: c.tab != .ask,
+                placeholder: searchPlaceholder
+            )
+            .padding(.top, 6)
             .modifier(StaggerIn(index: 1, on: c.contentVisible))
+
+            Rectangle()
+                .fill(Theme.separator)
+                .frame(height: 0.75)
 
             ZStack {
                 Group {
@@ -78,12 +83,12 @@ struct PanelView: View {
                 }
                 .id(isSearching ? "search" : c.tab.rawValue)
                 .transition(.asymmetric(
-                    insertion: .offset(x: c.tabForward ? 26 : -26).combined(with: .opacity),
-                    removal: .offset(x: c.tabForward ? -16 : 16).combined(with: .opacity)
+                    insertion: .offset(x: c.tabForward ? 18 : -18).combined(with: .opacity),
+                    removal: .offset(x: c.tabForward ? -12 : 12).combined(with: .opacity)
                 ))
-                .opacity(c.previewing ? 0.22 : 1)
-                .blur(radius: c.previewing ? 7 : 0)
-                .scaleEffect(c.previewing ? 0.985 : 1)
+                .opacity(c.previewing ? 0.16 : 1)
+                .blur(radius: c.previewing ? 6 : 0)
+                .scaleEffect(c.previewing ? 0.988 : 1)
                 .allowsHitTesting(!c.previewing)
 
                 if c.previewing, let r = c.selectedResult {
@@ -111,38 +116,37 @@ struct PanelView: View {
                         }
                     )
                     .transition(.asymmetric(
-                        insertion: .scale(scale: 0.93).combined(with: .opacity).combined(with: .offset(y: 12)),
+                        insertion: .scale(scale: 0.94).combined(with: .opacity).combined(with: .offset(y: 10)),
                         removal: .scale(scale: 0.96).combined(with: .opacity)
                     ))
                 }
             }
-            .animation(.spring(response: 0.34, dampingFraction: 0.8), value: c.previewing)
+            .animation(.spring(response: 0.30, dampingFraction: 0.84), value: c.previewing)
 
             Rectangle()
-                .fill(LinearGradient(colors: [.clear, Theme.separator, Theme.separator, .clear], startPoint: .leading, endPoint: .trailing))
-                .frame(height: 1)
+                .fill(Theme.separator)
+                .frame(height: 0.75)
 
             BottomUtilityBar(
                 hints: c.footerHints,
                 lit: c.litKey,
                 collecting: collect.isActive,
                 collectCount: collect.tray.count,
-                onGrab: { c.app.grab.start() },
+                triggerLabel: settings.trigger.label,
                 onCollect: { collect.toggle() },
-                onHint: { c.triggerHint($0) },
-                onSettings: { c.openSettings() }
+                onHint: { c.triggerHint($0) }
             )
-            .frame(height: 46)
+            .frame(height: 36)
             .animation(Theme.Motion.select, value: c.selectedID)
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 20)
     }
 
     private var searchPlaceholder: String {
         switch c.tab {
-        case .fit: return "Search everything, or type an app / custom MB to Fit…"
-        case .ask: return "Search windows, clipboard, files, or Fit apps…"
-        default: return "Search windows, clipboard, files, Fit apps, or ask a question…"
+        case .fit: return "Search apps or type a custom MB limit…"
+        case .ask: return "Search windows, clipboard, files, or Fit…"
+        default: return "Search windows, clipboard, files, Fit apps, or ask…"
         }
     }
 
@@ -150,7 +154,7 @@ struct PanelView: View {
         [.windows: windows.windows.count, .clipboard: clipboard.items.count, .files: shelf.files.count]
     }
 
-    // MARK: - Fit-Inspired Two-Column Clipboard Stage
+    // MARK: - Two-Column Clipboard Stage
 
     private var clipboardSplitStage: some View {
         let clipResults = c.sections.first(where: { $0.id == "clipboard" })?.results ?? []
@@ -176,7 +180,7 @@ struct PanelView: View {
                     onAddFiles: { c.pickFilesForShelf() }
                 )
             } else {
-                HStack(spacing: 14) {
+                HStack(spacing: 12) {
                     if let (result, item) = focusedClip {
                         ClipHeroCard(
                             item: item,
@@ -192,12 +196,12 @@ struct PanelView: View {
                             onDelete: { c.perform(.remove, result.id) },
                             onSmartAction: { c.run($0) }
                         )
-                        .frame(width: 288)
+                        .frame(width: 268)
                     }
 
                     ScrollViewReader { proxy in
                         ScrollView(.vertical, showsIndicators: false) {
-                            LazyVStack(spacing: 8) {
+                            LazyVStack(spacing: 6) {
                                 ForEach(clipResults) { r in
                                     cleanClipCell(r)
                                 }
@@ -206,12 +210,12 @@ struct PanelView: View {
                         }
                         .onChange(of: c.selection) { _, _ in
                             guard let id = c.selectedID else { return }
-                            withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                            withAnimation(.easeOut(duration: 0.14)) { proxy.scrollTo(id) }
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 12)
             }
         }
     }
@@ -229,26 +233,30 @@ struct PanelView: View {
             .equatable()
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(Theme.selectionGradient)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Theme.surface2)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .strokeBorder(Theme.selection, lineWidth: 1.8)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.9)
                         )
-                        .shadow(color: Theme.selection.opacity(0.32), radius: 12, y: 2)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.white)
+                                .frame(width: 2.5, height: 22)
+                                .padding(.leading, 4)
+                        }
                         .matchedGeometryEffect(id: "clipSelection", in: selectionNS)
                 } else {
-                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                        .fill(Color.white.opacity(0.042))
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Theme.surface1)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.085), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(Theme.hairline, lineWidth: 0.6)
                         )
                 }
             }
-            .scaleEffect(c.firingID == r.id ? 0.965 : 1)
-            .brightness(c.firingID == r.id ? 0.08 : 0)
-            .animation(.spring(response: 0.14, dampingFraction: 0.6), value: c.firingID == r.id)
+            .scaleEffect(c.firingID == r.id ? 0.975 : 1)
+            .animation(.spring(response: 0.14, dampingFraction: 0.68), value: c.firingID == r.id)
             .overlay(alignment: .topTrailing) {
                 if c.copiedID == r.id {
                     CopiedTag()
@@ -265,7 +273,7 @@ struct PanelView: View {
         }
     }
 
-    // MARK: - Fit-Inspired Two-Column Files Stage
+    // MARK: - Two-Column Files Stage
 
     private var filesSplitStage: some View {
         let fileResults = c.sections.first(where: { $0.id == "files" })?.results ?? []
@@ -279,7 +287,7 @@ struct PanelView: View {
             return nil
         }()
 
-        return HStack(spacing: 14) {
+        return HStack(spacing: 12) {
             FileHeroCard(
                 file: focusedFile?.1,
                 icon: focusedFile.map { shelf.icon(for: $0.1) },
@@ -297,13 +305,13 @@ struct PanelView: View {
                     Feel.engage()
                 }
             )
-            .frame(width: 288)
+            .frame(width: 268)
 
             ScrollViewReader { proxy in
                 ScrollView(.vertical, showsIndicators: false) {
                     LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
+                        columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                        spacing: 8
                     ) {
                         ForEach(fileResults) { r in
                             cell(r)
@@ -317,12 +325,12 @@ struct PanelView: View {
                 }
                 .onChange(of: c.selection) { _, _ in
                     guard let id = c.selectedID else { return }
-                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                    withAnimation(.easeOut(duration: 0.14)) { proxy.scrollTo(id) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
     }
 
     // MARK: - Windows & Global Search Results
@@ -331,7 +339,7 @@ struct PanelView: View {
         let showAskQuickCard = isSearching && settings.askEnabled && (AskPrompts.looksLikeQuestion(c.query) || (c.sections.isEmpty && matchingFitPresets.isEmpty))
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 22) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     if showAskQuickCard {
                         AskSearchCard(prompt: c.query.trimmingCharacters(in: .whitespacesAndNewlines)) {
                             let q = c.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -364,31 +372,32 @@ struct PanelView: View {
                             .modifier(StaggerIn(index: c.sections.count + 2, on: c.contentVisible))
                     }
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, 12)
             }
             .onChange(of: c.selection) { _, _ in
                 guard let id = c.selectedID else { return }
-                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                withAnimation(.easeOut(duration: 0.14)) { proxy.scrollTo(id) }
             }
         }
     }
 
     private func fitSearchSection(_ presets: [FitPreset]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
                 Text("FIT FOR APP")
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.9)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.8)
                     .foregroundStyle(Theme.label3)
                 Text("\(presets.count)")
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(Theme.label2)
-                    .padding(.horizontal, 6.5).padding(.vertical, 1.5)
-                    .background(Capsule().fill(Color.white.opacity(0.07)))
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(Theme.surface2))
             }
-            .padding(.leading, 4)
+            .padding(.leading, 2)
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(presets) { preset in
                     FitQuickResultTile(preset: preset) {
                         c.query = ""
@@ -406,18 +415,18 @@ struct PanelView: View {
 
     @ViewBuilder
     private func sectionView(_ s: ResultSection) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
                 Text(s.title.uppercased())
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.9)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.8)
                     .foregroundStyle(Theme.label3)
                 Text("\(s.results.count)")
-                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(Theme.label2)
-                    .padding(.horizontal, 6.5).padding(.vertical, 1.5)
-                    .background(Capsule().fill(Color.white.opacity(0.07)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 0.6))
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    .background(Capsule().fill(Theme.surface2))
 
                 if s.id == "windows" {
                     Spacer()
@@ -426,7 +435,6 @@ struct PanelView: View {
                         title: "Save & Clear",
                         keycap: "⌘⇧S",
                         lit: c.litKey == "⌘S",
-                        prominent: true,
                         help: "Save all open windows & browser tabs and pull them into the notch (⌘⇧S). Right-click or press ⌘S to save without clearing."
                     ) {
                         c.saveSession(clear: true)
@@ -437,19 +445,19 @@ struct PanelView: View {
                     }
                 }
             }
-            .padding(.leading, 4)
+            .padding(.leading, 2)
 
             switch s.style {
             case .cards:
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 196, maximum: 230), spacing: 14)], alignment: .leading, spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 184, maximum: 210), spacing: 12)], alignment: .leading, spacing: 14) {
                     ForEach(s.results) { r in cell(r) }
                 }
             case .sessionCards, .tiles:
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                     ForEach(s.results) { r in cell(r) }
                 }
             case .rows:
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     ForEach(s.results) { r in cleanClipCell(r) }
                 }
             }
@@ -500,9 +508,8 @@ struct PanelView: View {
                 .onDrag { shelf.url(for: f).map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider() }
             }
         }
-        .scaleEffect(c.firingID == r.id ? 0.965 : 1)
-        .brightness(c.firingID == r.id ? 0.08 : 0)
-        .animation(.spring(response: 0.14, dampingFraction: 0.6), value: c.firingID == r.id)
+        .scaleEffect(c.firingID == r.id ? 0.975 : 1)
+        .animation(.spring(response: 0.14, dampingFraction: 0.68), value: c.firingID == r.id)
         .overlay(alignment: .topTrailing) {
             if c.copiedID == r.id {
                 CopiedTag()
@@ -511,8 +518,8 @@ struct PanelView: View {
             }
         }
         .transition(.asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.97)),
-            removal: .opacity.combined(with: .offset(x: -24)).combined(with: .scale(scale: 0.96))
+            insertion: .opacity.combined(with: .scale(scale: 0.98)),
+            removal: .opacity.combined(with: .offset(x: -20)).combined(with: .scale(scale: 0.97))
         ))
         .id(r.id)
         .contentShape(Rectangle())
@@ -572,7 +579,7 @@ struct PanelView: View {
     }
 }
 
-/// Sleek 1-click "Ask Hold" card shown in global search when the user types a question.
+/// Clean monochrome 1-click "Ask Hold" card shown in global search when typing a question.
 private struct AskSearchCard: View {
     let prompt: String
     let action: () -> Void
@@ -580,20 +587,23 @@ private struct AskSearchCard: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 13) {
+            HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Theme.accentGradient)
-                        .shadow(color: Theme.accent.opacity(hover ? 0.55 : 0.3), radius: 10, y: 2)
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Theme.surface2)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(Theme.hairlineHover, lineWidth: 0.6)
+                        )
+                    Image(systemName: "text.bubble")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Theme.label1)
                 }
-                .frame(width: 38, height: 38)
+                .frame(width: 34, height: 34)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Ask Hold about your screen")
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                     Text("\u{201C}\(prompt)\u{201D}")
                         .font(.system(size: 12))
@@ -607,25 +617,25 @@ private struct AskSearchCard: View {
                     Text("Ask")
                         .font(.system(size: 12, weight: .semibold))
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                 }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12).frame(height: 28)
-                .background(Capsule().fill(Theme.accentGradient))
+                .foregroundStyle(Theme.primaryLabel)
+                .padding(.horizontal, 12).frame(height: 26)
+                .background(Capsule().fill(Theme.primaryFill))
             }
-            .padding(.horizontal, 14)
-            .frame(height: 64)
+            .padding(.horizontal, 12)
+            .frame(height: 58)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(hover ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Color.white.opacity(0.05)))
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(hover ? Theme.surface2 : Theme.surface1)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Theme.accentTop.opacity(hover ? 0.55 : 0.28), lineWidth: 1.1)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .strokeBorder(hover ? Theme.hairlineHover : Theme.hairline, lineWidth: 0.75)
             )
         }
         .buttonStyle(PressableStyle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
     }
 }
 
@@ -637,45 +647,47 @@ private struct FitQuickResultTile: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: 11) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(Color(hex: preset.accentHex))
                     Image(systemName: preset.symbol)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(preset.darkGlyph ? Color(hex: 0x111116) : .white)
                 }
-                .frame(width: 36, height: 36)
-                VStack(alignment: .leading, spacing: 2) {
+                .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1.5) {
                     Text(preset.name)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                     Text(preset.subtitle)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.label3)
                 }
                 Spacer()
-                Text("Fit →")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(Theme.accentTop)
+                Text("Fit")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(hover ? Theme.primaryLabel : Theme.label2)
+                    .padding(.horizontal, 9).frame(height: 22)
+                    .background(Capsule().fill(hover ? Theme.primaryFill : Theme.surface2))
             }
-            .padding(.horizontal, 13)
-            .frame(height: 64)
+            .padding(.horizontal, 12)
+            .frame(height: 58)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(hover ? AnyShapeStyle(Theme.cardHoverGradient) : AnyShapeStyle(Color.white.opacity(0.042)))
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(hover ? Theme.surface2 : Theme.surface1)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(Color.white.opacity(hover ? 0.22 : 0.085), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(hover ? Theme.hairlineHover : Theme.hairline, lineWidth: 0.75)
             )
         }
         .buttonStyle(PressableStyle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
     }
 }
 
-/// Fit-style "+ Add files" tile inside the 2-column Files grid (matches Fit's "More apps" tile).
+/// Minimal dashed "+ Add files" tile inside the 2-column Files grid.
 private struct AddFileTile: View {
     let onPick: () -> Void
     let onDropURLs: ([URL]) -> Void
@@ -684,53 +696,48 @@ private struct AddFileTile: View {
 
     var body: some View {
         Button(action: onPick) {
-            HStack(spacing: 13) {
+            HStack(spacing: 11) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Theme.accentGradient)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(targeted ? Theme.primaryFill : Theme.surface2)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(targeted ? Color.white : Theme.hairlineHover, lineWidth: 0.6)
                         )
-                        .shadow(color: Theme.accent.opacity(hover || targeted ? 0.55 : 0.28), radius: 8, y: 2)
                     Image(systemName: targeted ? "tray.and.arrow.down.fill" : "plus")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(targeted ? Theme.primaryLabel : Theme.label1)
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
 
-                VStack(alignment: .leading, spacing: 2.5) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(targeted ? "Drop to Hold" : "Add files")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                     Text("Click or drop here")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Theme.label3)
                 }
 
                 Spacer(minLength: 4)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 76)
+            .padding(.horizontal, 12)
+            .frame(height: 68)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(
-                        targeted
-                            ? AnyShapeStyle(Theme.accent.opacity(0.18))
-                            : (hover ? AnyShapeStyle(Theme.cardHoverGradient) : AnyShapeStyle(Color.white.opacity(0.032)))
-                    )
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    .fill(targeted ? Theme.surface2 : (hover ? Theme.surface1 : Color.white.opacity(0.02)))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .strokeBorder(
-                        style: StrokeStyle(lineWidth: targeted ? 1.8 : 1.1, dash: [6, 5])
+                        style: StrokeStyle(lineWidth: targeted ? 1.4 : 0.9, dash: [5, 4])
                     )
-                    .foregroundStyle(targeted ? Theme.accentTop : Color.white.opacity(hover ? 0.26 : 0.12))
+                    .foregroundStyle(targeted ? Color.white : Color.white.opacity(hover ? 0.28 : 0.13))
             )
         }
         .buttonStyle(PressableStyle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
         .onDrop(of: [UTType.fileURL], isTargeted: $targeted) { providers in
             var collected: [URL] = []
             let group = DispatchGroup()
@@ -754,13 +761,12 @@ private struct AddFileTile: View {
     }
 }
 
-/// Crisp capsule action pill used in section headers (Save & Clear).
+/// Crisp matte hardware pill used in the Windows section header (Save & Clear).
 private struct SectionPillButton: View {
     let symbol: String
     let title: String
     let keycap: String
     var lit: Bool = false
-    var prominent: Bool = false
     var help: String = ""
     let action: () -> Void
     @State private var hover = false
@@ -769,104 +775,66 @@ private struct SectionPillButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
-                    .font(.system(size: 10.5, weight: .bold))
-                    .foregroundStyle(prominent ? .white : Theme.accentTop)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(hover ? Theme.primaryLabel : Theme.label1)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(prominent ? .white : Theme.label1)
-                Keycap(label: keycap, size: 16, lit: lit)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(hover ? Theme.primaryLabel : Theme.label1)
+                Keycap(label: keycap, size: 15, lit: lit, inverted: hover)
             }
-            .padding(.leading, 11).padding(.trailing, 5)
-            .frame(height: 28)
-            .background(
-                Capsule().fill(
-                    prominent
-                        ? AnyShapeStyle(Theme.accentGradient)
-                        : AnyShapeStyle(hover ? Theme.cardHoverGradient : Theme.cardGradient)
-                )
-            )
-            .overlay(
-                Capsule().strokeBorder(
-                    Color.white.opacity(prominent ? (hover ? 0.35 : 0.22) : (hover ? 0.2 : 0.09)),
-                    lineWidth: 0.75
-                )
-            )
-            .shadow(color: Theme.accent.opacity(prominent ? (hover ? 0.55 : 0.3) : 0), radius: hover ? 10 : 6)
-            .brightness(hover ? 0.05 : 0)
+            .padding(.leading, 10).padding(.trailing, 5)
+            .frame(height: 25)
+            .background(Capsule().fill(hover ? Theme.primaryFill : Theme.surface2))
+            .overlay(Capsule().strokeBorder(hover ? Color.white : Theme.hairlineHover, lineWidth: 0.65))
         }
         .buttonStyle(PressableStyle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
         .help(help)
     }
 }
 
+/// Borderless Apple Spotlight search strip directly integrated into the hardware notch.
 struct SearchField: View {
     @Binding var text: String
     let focusToken: Int
     var autoFocus: Bool = true
     var placeholder: String = "Search windows, clipboard, files, or Fit apps…"
-    var matchCount: Int? = nil
     @FocusState private var focused: Bool
     @State private var hoverClear = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(text.isEmpty ? Theme.label2 : Theme.accentTop)
-                .symbolEffect(.bounce, value: text.isEmpty)
+                .font(.system(size: 14.5, weight: .medium))
+                .foregroundStyle(text.isEmpty ? Theme.label3 : Theme.label1)
 
             TextField("", text: $text, prompt: Text(placeholder).foregroundColor(Theme.label3))
                 .textFieldStyle(.plain)
-                .font(.system(size: 19, weight: .medium))
+                .font(.system(size: 15.5, weight: .regular))
                 .foregroundStyle(Theme.label1)
                 .focused($focused)
-
-            if let count = matchCount {
-                Text(count == 1 ? "1 match" : "\(count) matches")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .foregroundStyle(count == 0 ? Theme.label3 : Theme.accentTop)
-                    .padding(.horizontal, 8.5).frame(height: 22)
-                    .background(Capsule().fill(count == 0 ? Color.white.opacity(0.06) : Theme.accent.opacity(0.18)))
-                    .overlay(Capsule().strokeBorder(count == 0 ? Color.white.opacity(0.08) : Theme.accent.opacity(0.35), lineWidth: 0.7))
-                    .contentTransition(.numericText())
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-            }
 
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 17))
+                        .font(.system(size: 15))
                         .foregroundStyle(hoverClear ? Theme.label1 : Theme.label3)
                 }
                 .buttonStyle(PressableStyle())
-                .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoverClear = h } }
+                .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hoverClear = h } }
                 .transition(.scale.combined(with: .opacity))
                 .help("Clear search")
             }
         }
-        .padding(.horizontal, 18)
-        .frame(height: 52)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(LinearGradient(colors: [Color.white.opacity(0.095), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(
-                    text.isEmpty
-                        ? AnyShapeStyle(Theme.specularBorder)
-                        : AnyShapeStyle(LinearGradient(colors: [Theme.accentTop.opacity(0.85), Theme.accent.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)),
-                    lineWidth: text.isEmpty ? 1 : 1.5
-                )
-        )
-        .shadow(color: Theme.accent.opacity(text.isEmpty ? 0 : 0.25), radius: 14, y: 2)
+        .padding(.horizontal, 4)
+        .frame(height: 38)
         .animation(Theme.Motion.select, value: text.isEmpty)
         .onChange(of: focusToken) { _, _ in if autoFocus { focused = true } }
         .onAppear { if autoFocus { focused = true } }
     }
 }
 
+/// Precision Apple monochrome segmented tab rail sitting cleanly below the camera bezel.
 struct TabBar: View {
     @Binding var tab: PanelTab
     @Binding var clipFilter: ClipFilter
@@ -874,6 +842,7 @@ struct TabBar: View {
     var fitEnabled: Bool = true
     var askEnabled: Bool = true
     var isSearching: Bool = false
+    var matchCount: Int? = nil
     let onSelectTab: (PanelTab) -> Void
 
     @Namespace private var ns
@@ -889,70 +858,75 @@ struct TabBar: View {
 
     private func symbol(_ t: PanelTab) -> String {
         switch t {
-        case .windows: return "square.grid.2x2"
+        case .windows: return "macwindow.on.rectangle"
         case .clipboard: return "doc.on.clipboard"
         case .files: return "folder"
         case .fit: return "arrow.down.right.and.arrow.up.left"
-        case .ask: return "sparkles"
+        case .ask: return "text.bubble"
         }
     }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Array(visibleTabs.enumerated()), id: \.element) { i, t in
-                let isSelected = !isSearching && tab == t
-                let isHovering = hoveredTab == t && !isSelected
-                HStack(spacing: 7) {
-                    Image(systemName: symbol(t))
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(isSelected ? Theme.accentTop : (isHovering ? Theme.label1 : Theme.label2))
-                    Text(t.rawValue)
-                        .font(.system(size: 13.5, weight: .semibold))
-                    if let n = counts[t], n > 0 {
-                        Text("\(n)")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(isSelected ? Theme.label1 : Theme.label3)
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Capsule().fill(isSelected ? Theme.accent.opacity(0.28) : Color.white.opacity(0.06)))
-                            .contentTransition(.numericText(value: Double(n)))
-                            .animation(Theme.Motion.pop, value: n)
+        HStack(spacing: 8) {
+            HStack(spacing: 2) {
+                ForEach(Array(visibleTabs.enumerated()), id: \.element) { i, t in
+                    let isSelected = !isSearching && tab == t
+                    let isHovering = hoveredTab == t && !isSelected
+                    HStack(spacing: 5.5) {
+                        Image(systemName: symbol(t))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(isSelected ? Theme.primaryLabel : (isHovering ? Theme.label1 : Theme.label2))
+                        Text(t.rawValue)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(isSelected ? Theme.primaryLabel : (isHovering ? Theme.label1 : Theme.label2))
+                        if let n = counts[t], n > 0 {
+                            Text("\(n)")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(isSelected ? Color.black.opacity(0.55) : Theme.label3)
+                                .contentTransition(.numericText(value: Double(n)))
+                                .animation(Theme.Motion.pop, value: n)
+                        }
                     }
-                }
-                .foregroundStyle(isSelected ? Theme.label1 : (isHovering ? Theme.label1 : Theme.label2))
-                .padding(.horizontal, 13)
-                .frame(height: 33)
-                .background {
-                    if isSelected {
-                        Capsule()
-                            .fill(LinearGradient(colors: [Color.white.opacity(0.15), Color.white.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                            .overlay(Capsule().strokeBorder(Theme.specularBorder, lineWidth: 1))
-                            .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
-                            .matchedGeometryEffect(id: "tab", in: ns)
-                    } else if isHovering {
-                        Capsule()
-                            .fill(Color.white.opacity(0.07))
+                    .padding(.horizontal, 11)
+                    .frame(height: 27)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(Theme.primaryFill)
+                                .matchedGeometryEffect(id: "tab", in: ns)
+                        } else if isHovering {
+                            Capsule()
+                                .fill(Color.white.opacity(0.07))
+                        }
                     }
+                    .contentShape(Capsule())
+                    .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hoveredTab = h ? t : (hoveredTab == t ? nil : hoveredTab) } }
+                    .onTapGesture {
+                        Feel.soft()
+                        onSelectTab(t)
+                    }
+                    .help("\(t.rawValue) (⌘\(i + 1))")
                 }
-                .contentShape(Capsule())
-                .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoveredTab = h ? t : (hoveredTab == t ? nil : hoveredTab) } }
-                .onTapGesture {
-                    Feel.soft()
-                    onSelectTab(t)
-                }
-                .help("\(t.rawValue) (⌘\(i + 1))")
             }
+            .padding(3)
+            .background(Capsule().fill(Theme.surface1))
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.6))
 
             Spacer()
 
-            if isSearching {
-                Text("Searching all tabs")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(Theme.accentTop)
-                    .padding(.horizontal, 10).frame(height: 26)
-                    .background(Capsule().fill(Theme.accent.opacity(0.14)))
+            if isSearching, let count = matchCount {
+                Text(count == 1 ? "1 match" : "\(count) matches")
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.label2)
+                    .padding(.horizontal, 9).frame(height: 24)
+                    .background(Capsule().fill(Theme.surface1))
+                    .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.6))
+                    .contentTransition(.numericText())
                     .transition(.opacity)
             } else if tab == .clipboard {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     ForEach(ClipFilter.allCases) { f in
                         let active = clipFilter == f
                         Button {
@@ -960,27 +934,18 @@ struct TabBar: View {
                             clipFilter = f
                         } label: {
                             Text(f.rawValue)
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(active ? .white : Theme.label2)
-                                .padding(.horizontal, 10).frame(height: 26)
-                                .background(
-                                    Capsule().fill(
-                                        active
-                                            ? AnyShapeStyle(Theme.accent.opacity(0.32))
-                                            : AnyShapeStyle(Color.white.opacity(0.055))
-                                    )
-                                )
-                                .overlay(
-                                    Capsule().strokeBorder(
-                                        active ? Theme.accentTop.opacity(0.6) : Color.white.opacity(0.08),
-                                        lineWidth: 0.75
-                                    )
-                                )
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(active ? Theme.primaryLabel : Theme.label2)
+                                .padding(.horizontal, 9).frame(height: 23)
+                                .background(Capsule().fill(active ? Theme.primaryFill : Color.clear))
                         }
                         .buttonStyle(PressableStyle())
                     }
                 }
-                .transition(.opacity.combined(with: .offset(x: 8)))
+                .padding(2.5)
+                .background(Capsule().fill(Theme.surface1))
+                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.6))
+                .transition(.opacity.combined(with: .offset(x: 6)))
             }
         }
         .animation(Theme.Motion.select, value: tab)
@@ -988,91 +953,47 @@ struct TabBar: View {
     }
 }
 
-/// Calm bottom utility bar: plain-English clickable tool buttons on the left (Grab text, Collect),
-/// quiet essential shortcuts + Settings on the right.
+/// Whisper-quiet bottom keyboard legend (tool buttons live as floating hardware orbs flanking the notch).
 struct BottomUtilityBar: View {
     let hints: [(String, String)]
     var lit: String? = nil
     let collecting: Bool
     var collectCount = 0
-    let onGrab: () -> Void
+    var triggerLabel: String = "⌥⌘"
     let onCollect: () -> Void
     var onHint: (String) -> Void = { _ in }
-    var onSettings: () -> Void = {}
-
-    @State private var hoverGrab = false
-    @State private var hoverCollect = false
-    @State private var collectPulse = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: onGrab) {
-                HStack(spacing: 6) {
-                    Image(systemName: "text.viewfinder")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.accentTop)
-                    Text("Grab text")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.label1)
-                    Keycap(label: "⌘G", size: 17, lit: lit == "⌘G")
-                }
-                .padding(.leading, 11).padding(.trailing, 5)
-                .frame(height: 29)
-                .background(Capsule().fill(hoverGrab ? Theme.cardHoverGradient : Theme.cardGradient))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(hoverGrab ? 0.2 : 0.09), lineWidth: 0.8))
-            }
-            .buttonStyle(PressableStyle())
-            .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoverGrab = h } }
-            .help("Drag over any text or QR code on screen (⌘G)")
-
-            Button(action: onCollect) {
-                HStack(spacing: 6) {
-                    ZStack {
-                        if collecting && !Theme.Motion.reduce {
-                            Circle()
-                                .stroke(Color.white.opacity(collectPulse ? 0 : 0.8), lineWidth: 1.5)
-                                .frame(width: 10, height: 10)
-                                .scaleEffect(collectPulse ? 1.8 : 0.7)
-                        }
+            if collecting {
+                Button(action: onCollect) {
+                    HStack(spacing: 6) {
                         Circle()
-                            .fill(collecting ? Color.white : Theme.accentTop)
-                            .frame(width: 6.5, height: 6.5)
+                            .fill(Theme.success)
+                            .frame(width: 6, height: 6)
+                        Text(collectCount > 0 ? "Collecting · \(collectCount) queued" : "Collecting copies")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.label1)
+                            .contentTransition(.numericText())
                     }
-                    Text(collecting ? (collectCount > 0 ? "Collecting · \(collectCount)" : "Collecting") : "Collect")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(collecting ? .white : Theme.label1)
-                        .contentTransition(.numericText())
-                    Keycap(label: "⌘K", size: 17, lit: lit == "⌘K")
+                    .padding(.horizontal, 9).frame(height: 22)
+                    .background(Capsule().fill(Theme.surface2))
+                    .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                 }
-                .padding(.leading, 11).padding(.trailing, 5)
-                .frame(height: 29)
-                .background(
-                    Capsule().fill(
-                        collecting
-                            ? AnyShapeStyle(Theme.accentGradient)
-                            : AnyShapeStyle(hoverCollect ? Theme.cardHoverGradient : Theme.cardGradient)
-                    )
-                )
-                .overlay(
-                    Capsule().strokeBorder(
-                        Color.white.opacity(collecting ? 0.28 : (hoverCollect ? 0.2 : 0.09)),
-                        lineWidth: 0.8
-                    )
-                )
-                .shadow(color: Theme.accent.opacity(collecting ? 0.45 : 0), radius: 10)
+                .buttonStyle(PressableStyle())
+                .transition(.opacity)
+            } else {
+                HStack(spacing: 6) {
+                    Text("Hold")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.label3)
+                    Keycap(label: triggerLabel, size: 15, lit: false)
+                }
             }
-            .buttonStyle(PressableStyle())
-            .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoverCollect = h } }
-            .onAppear {
-                guard !Theme.Motion.reduce else { return }
-                withAnimation(.easeOut(duration: 1.3).repeatForever(autoreverses: false)) { collectPulse = true }
-            }
-            .help("Copy several things, then paste them in order with ⌘V (⌘K)")
-            .animation(Theme.Motion.select, value: collecting)
 
             Spacer()
 
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ForEach(hints, id: \.0) { h in
                     FooterHintButton(key: h.0, label: h.1, lit: lit == h.0) {
                         onHint(h.0)
@@ -1081,14 +1002,6 @@ struct BottomUtilityBar: View {
                 FooterHintButton(key: "esc", label: "Close", lit: lit == "esc") {
                     onHint("esc")
                 }
-                IconActionButton(
-                    symbol: "gearshape.fill",
-                    help: "Settings (⌘,)",
-                    tint: Theme.label2,
-                    hoverFill: Color.white.opacity(0.14),
-                    size: 27,
-                    action: onSettings
-                )
             }
         }
     }
@@ -1103,39 +1016,38 @@ private struct FooterHintButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Keycap(label: key, size: 17, lit: lit || hover)
+            HStack(spacing: 4.5) {
+                Keycap(label: key, size: 16, lit: lit || hover)
                 Text(label)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle((lit || hover) ? Theme.label1 : Theme.label3)
                     .contentTransition(.interpolate)
             }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
             .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(hover ? Color.white.opacity(0.08) : .clear)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(hover ? Color.white.opacity(0.06) : .clear)
             )
         }
         .buttonStyle(PressableStyle())
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hover = h } }
-        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 4)), removal: .opacity))
-        .animation(.easeOut(duration: 0.15), value: lit)
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 3)), removal: .opacity))
+        .animation(.easeOut(duration: 0.14), value: lit)
     }
 }
 
-/// The gleaming "Copied" badge that pops onto a result after ⌘C or clicking Copy.
+/// Crisp confirmation badge shown after ⌘C or clicking Copy.
 struct CopiedTag: View {
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "checkmark").font(.system(size: 9.5, weight: .black))
-            Text("Copied").font(.system(size: 11, weight: .bold))
+        HStack(spacing: 4.5) {
+            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold))
+            Text("Copied").font(.system(size: 11, weight: .semibold))
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 10).frame(height: 23)
-        .background(Capsule().fill(Theme.successGradient))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 0.75))
-        .shadow(color: Theme.success.opacity(0.6), radius: 12, y: 2)
+        .foregroundStyle(Theme.primaryLabel)
+        .padding(.horizontal, 9).frame(height: 22)
+        .background(Capsule().fill(Theme.primaryFill))
+        .shadow(color: .black.opacity(0.45), radius: 8, y: 2)
     }
 }
 
@@ -1147,39 +1059,27 @@ struct EmptyState: View {
     var onResetFilter: () -> Void = {}
     var onGrab: () -> Void = {}
     var onAddFiles: () -> Void = {}
-    @State private var float = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(Theme.accent.opacity(float ? 0.24 : 0.12))
-                    .frame(width: 82, height: 82)
-                    .blur(radius: 16)
-                Circle()
-                    .fill(LinearGradient(colors: [Theme.accent.opacity(0.22), Theme.accent.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 66, height: 66)
-                Circle()
-                    .strokeBorder(Theme.accentTop.opacity(0.42), lineWidth: 1)
-                    .frame(width: 66, height: 66)
+                    .fill(Theme.surface1)
+                    .frame(width: 54, height: 54)
+                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.75))
                 Image(systemName: query.isEmpty ? symbol : "magnifyingglass")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Theme.brandGradient)
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(Theme.label2)
                     .contentTransition(.symbolEffect(.replace))
             }
-            .offset(y: float ? -4 : 2)
             .padding(.bottom, 2)
-            .onAppear {
-                guard !Theme.Motion.reduce else { return }
-                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) { float = true }
-            }
 
             Text(emptyTitle)
-                .font(.system(size: 16.5, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.label1)
 
             Text(emptyDetail)
-                .font(.system(size: 12.5))
+                .font(.system(size: 12))
                 .foregroundStyle(Theme.label2)
 
             if query.isEmpty {
@@ -1187,21 +1087,21 @@ struct EmptyState: View {
                     Button(action: onResetFilter) {
                         Text("Show all clipboard items")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14).frame(height: 30)
-                            .background(Capsule().fill(Theme.accentGradient))
+                            .foregroundStyle(Theme.primaryLabel)
+                            .padding(.horizontal, 14).frame(height: 28)
+                            .background(Capsule().fill(Theme.primaryFill))
                     }
                     .buttonStyle(PressableStyle())
                     .padding(.top, 4)
                 } else if tab == .clipboard {
                     Button(action: onGrab) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "text.viewfinder").font(.system(size: 11.5, weight: .bold))
+                        HStack(spacing: 5.5) {
+                            Image(systemName: "text.viewfinder").font(.system(size: 11, weight: .semibold))
                             Text("Grab text from screen").font(.system(size: 12, weight: .semibold))
                         }
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14).frame(height: 30)
-                        .background(Capsule().fill(Theme.accentGradient))
+                        .foregroundStyle(Theme.primaryLabel)
+                        .padding(.horizontal, 14).frame(height: 28)
+                        .background(Capsule().fill(Theme.primaryFill))
                     }
                     .buttonStyle(PressableStyle())
                     .padding(.top, 4)
@@ -1209,16 +1109,16 @@ struct EmptyState: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 56)
+        .padding(.top, 52)
     }
 
     private var symbol: String {
         switch tab {
         case .files: return "tray.and.arrow.down"
         case .clipboard: return "doc.on.clipboard"
-        case .windows: return "square.grid.2x2"
+        case .windows: return "macwindow.on.rectangle"
         case .fit: return "arrow.down.right.and.arrow.up.left"
-        case .ask: return "sparkles"
+        case .ask: return "text.bubble"
         }
     }
 

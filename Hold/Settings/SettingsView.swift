@@ -1,9 +1,9 @@
-// OWNER: Gemini task 3. Polished to match Hold's obsidian + violet aesthetic.
 import AppKit
 import os
 import SwiftUI
 
-/// Settings window content. Hosted in a dark obsidian 580×540 window.
+/// Native macOS Pro Settings window — deep matte charcoal canvas, monochrome segmented tabs,
+/// grouped inset cards with 0.5pt hairlines, and crisp pure-white primary controls.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var clipboard: ClipboardStore
@@ -22,10 +22,10 @@ struct SettingsView: View {
         var id: String { rawValue }
         var symbol: String {
             switch self {
-            case .general: return "gearshape.fill"
-            case .ask: return "sparkles"
-            case .clipboard: return "doc.on.clipboard.fill"
-            case .permissions: return "lock.shield.fill"
+            case .general: return "gearshape"
+            case .ask: return "text.bubble"
+            case .clipboard: return "doc.on.clipboard"
+            case .permissions: return "lock.shield"
             }
         }
     }
@@ -42,23 +42,15 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Theme.panelFill.ignoresSafeArea()
-            RadialGradient(
-                colors: [Theme.accent.opacity(0.18), .clear],
-                center: .top,
-                startRadius: 10,
-                endRadius: 340
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+            Theme.windowFill.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 header
-                    .padding(.top, 34)
+                    .padding(.top, 32)
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 15)
 
-                Rectangle().fill(Theme.separator).frame(height: 1)
+                Rectangle().fill(Theme.separator).frame(height: 0.75)
 
                 ScrollView(.vertical, showsIndicators: false) {
                     Group {
@@ -69,13 +61,13 @@ struct SettingsView: View {
                         case .permissions: permissionsTab
                         }
                     }
-                    .padding(24)
+                    .padding(22)
                 }
             }
         }
         .frame(width: 580, height: 540)
         .preferredColorScheme(.dark)
-        .tint(Theme.accent)
+        .tint(.white)
         .task {
             refreshPermissions()
             while !Task.isCancelled {
@@ -89,34 +81,33 @@ struct SettingsView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Text("Settings")
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 19, weight: .bold))
                 .tracking(-0.4)
                 .foregroundStyle(Theme.label1)
 
             Spacer()
 
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 ForEach(Tab.allCases) { t in
                     let active = tab == t
                     Button {
                         Feel.soft()
                         withAnimation(Theme.Motion.select) { tab = t }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5.5) {
                             Image(systemName: t.symbol)
-                                .font(.system(size: 11.5, weight: .semibold))
-                                .foregroundStyle(active ? Theme.accentTop : Theme.label3)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(active ? Theme.primaryLabel : Theme.label3)
                             Text(t.rawValue)
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(active ? Theme.label1 : Theme.label2)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(active ? Theme.primaryLabel : Theme.label2)
                         }
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
+                        .padding(.horizontal, 11)
+                        .frame(height: 27)
                         .background {
                             if active {
                                 Capsule()
-                                    .fill(Theme.cardHoverGradient)
-                                    .overlay(Capsule().strokeBorder(Theme.specularBorder, lineWidth: 1))
+                                    .fill(Theme.primaryFill)
                                     .matchedGeometryEffect(id: "settingsTab", in: tabNS)
                             }
                         }
@@ -125,22 +116,22 @@ struct SettingsView: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(Color.white.opacity(0.05)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .background(Capsule().fill(Theme.surface1))
+            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.65))
         }
     }
 
     // MARK: - General Tab
 
     private var generalTab: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             sectionTitle("HOLD GESTURE")
             VStack(alignment: .leading, spacing: 10) {
                 Text("Hold these two keys anywhere to grow Hold out of the notch:")
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 12))
                     .foregroundStyle(Theme.label2)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 9) {
                     ForEach(TriggerKeys.allCases) { option in
                         let selected = settings.trigger == option
                         Button {
@@ -158,22 +149,21 @@ struct SettingsView: View {
                                     .foregroundStyle(selected ? Theme.label1 : Theme.label3)
                             }
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 13)
                             .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Theme.cardGradient))
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(selected ? Theme.surface2 : Color.black.opacity(0.35))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(selected ? Theme.accent : Color.white.opacity(0.08), lineWidth: selected ? 1.5 : 1)
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(selected ? Color.white.opacity(0.8) : Theme.hairline, lineWidth: selected ? 1.25 : 0.7)
                             )
-                            .shadow(color: Theme.accent.opacity(selected ? 0.25 : 0), radius: 10)
                         }
                         .buttonStyle(PressableStyle())
                     }
                 }
             }
-            .padding(16)
+            .padding(15)
             .background(settingsCardBackground)
 
             sectionTitle("EXPERIENCE")
@@ -242,7 +232,7 @@ struct SettingsView: View {
                     } label: {
                         Text("Welcome & Setup…")
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(Theme.accentTop)
+                            .foregroundStyle(Theme.label1)
                     }
                     .buttonStyle(.plain)
                 }
@@ -255,7 +245,7 @@ struct SettingsView: View {
     // MARK: - Ask Tab
 
     private var askTab: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             sectionTitle("ASK YOUR SCREEN")
             VStack(spacing: 0) {
                 toggleRow(
@@ -268,12 +258,12 @@ struct SettingsView: View {
 
             if settings.askEnabled {
                 sectionTitle("AI ENGINE")
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 11) {
                     Text("Choose how Hold answers questions. Hold Cloud works out of the box with no API key.")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.label2)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 9) {
                         ForEach(AskBackendMode.allCases) { mode in
                             let selected = settings.askBackendMode == mode
                             Button {
@@ -283,46 +273,46 @@ struct SettingsView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 7) {
-                                        Image(systemName: mode == .cloud ? "sparkles" : "desktopcomputer")
-                                            .font(.system(size: 13.5, weight: .semibold))
-                                            .foregroundStyle(selected ? Theme.accentTop : Theme.label2)
+                                        Image(systemName: mode == .cloud ? "cloud" : "desktopcomputer")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(selected ? Theme.label1 : Theme.label2)
                                         Text(mode.title)
-                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .font(.system(size: 13, weight: .semibold))
                                             .foregroundStyle(selected ? Theme.label1 : Theme.label2)
                                         Spacer(minLength: 0)
                                         if selected {
                                             Image(systemName: "checkmark.circle.fill")
-                                                .font(.system(size: 14))
-                                                .foregroundStyle(Theme.accentTop)
+                                                .font(.system(size: 13.5))
+                                                .foregroundStyle(Color.white)
                                         }
                                     }
                                     Text(mode.subtitle)
-                                        .font(.system(size: 11.5))
+                                        .font(.system(size: 11))
                                         .foregroundStyle(Theme.label3)
                                         .multilineTextAlignment(.leading)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(13)
+                                .padding(12)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(selected ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Theme.cardGradient))
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(selected ? Theme.surface2 : Color.black.opacity(0.35))
                                 )
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .strokeBorder(selected ? Theme.accent : Color.white.opacity(0.08), lineWidth: selected ? 1.5 : 1)
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(selected ? Color.white.opacity(0.8) : Theme.hairline, lineWidth: selected ? 1.25 : 0.7)
                                 )
                             }
                             .buttonStyle(PressableStyle())
                         }
                     }
                 }
-                .padding(16)
+                .padding(15)
                 .background(settingsCardBackground)
 
                 if settings.askBackendMode == .localOllama {
                     sectionTitle("LOCAL OLLAMA")
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 11) {
                         HStack {
                             HStack(spacing: 7) {
                                 Circle()
@@ -340,37 +330,37 @@ struct SettingsView: View {
                                 refreshOllama()
                             } label: {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "arrow.clockwise").font(.system(size: 10.5, weight: .bold))
-                                    Text("Refresh").font(.system(size: 11.5, weight: .semibold))
+                                    Image(systemName: "arrow.clockwise").font(.system(size: 10, weight: .bold))
+                                    Text("Refresh").font(.system(size: 11, weight: .semibold))
                                 }
                                 .foregroundStyle(Theme.label1)
-                                .padding(.horizontal, 10).frame(height: 25)
-                                .background(Capsule().fill(Theme.cardGradient))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+                                .padding(.horizontal, 10).frame(height: 24)
+                                .background(Capsule().fill(Theme.surface2))
+                                .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                             }
                             .buttonStyle(PressableStyle())
                         }
 
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Server URL")
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Theme.label3)
                             TextField(AskPrompts.defaultOllamaURL, text: $settings.askOllamaURL)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 12.5, design: .monospaced))
+                                .font(.system(size: 12, design: .monospaced))
                                 .foregroundStyle(Theme.label1)
-                                .padding(.horizontal, 11).frame(height: 32)
-                                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.06)))
-                                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 0.8))
+                                .padding(.horizontal, 10).frame(height: 30)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.black.opacity(0.45)))
+                                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.7))
                         }
 
                         if !ollamaModels.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Model (leave Auto to prefer vision models)")
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(Theme.label3)
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 6) {
+                                    HStack(spacing: 5) {
                                         ollamaModelPill(title: "Auto", value: "")
                                         ForEach(ollamaModels, id: \.self) { name in
                                             ollamaModelPill(title: name, value: name)
@@ -384,18 +374,18 @@ struct SettingsView: View {
                                 .foregroundStyle(Theme.label3)
                         }
                     }
-                    .padding(16)
+                    .padding(15)
                     .background(settingsCardBackground)
                     .onAppear { refreshOllama() }
                 }
 
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 13))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(Theme.success)
                         .padding(.top, 1)
                     Text("Hold never records in the background. A frame is only captured the moment you trigger Ask, and excluded apps like 1Password are always skipped.")
-                        .font(.system(size: 12))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(Theme.label2)
                 }
                 .padding(.horizontal, 4)
@@ -410,11 +400,11 @@ struct SettingsView: View {
             settings.askOllamaModel = value
         } label: {
             Text(title)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(active ? .white : Theme.label2)
-                .padding(.horizontal, 10).frame(height: 26)
-                .background(Capsule().fill(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.06))))
-                .overlay(Capsule().strokeBorder(Color.white.opacity(active ? 0.25 : 0.08), lineWidth: 0.75))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(active ? Theme.primaryLabel : Theme.label2)
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(Capsule().fill(active ? Theme.primaryFill : Theme.surface2))
+                .overlay(Capsule().strokeBorder(active ? Color.white : Theme.hairline, lineWidth: 0.6))
         }
         .buttonStyle(PressableStyle())
     }
@@ -434,7 +424,7 @@ struct SettingsView: View {
     // MARK: - Clipboard Tab
 
     private var clipboardTab: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             sectionTitle("HISTORY")
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
@@ -447,7 +437,7 @@ struct SettingsView: View {
                             .foregroundStyle(Theme.label3)
                     }
                     Spacer()
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         ForEach(AppSettings.historyLimitOptions, id: \.self) { limit in
                             let selected = settings.historyLimit == limit
                             Button {
@@ -455,30 +445,31 @@ struct SettingsView: View {
                                 withAnimation(Theme.Motion.select) { settings.historyLimit = limit }
                             } label: {
                                 Text(limit == 0 ? "∞" : "\(limit)")
-                                    .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(selected ? .white : Theme.label2)
-                                    .padding(.horizontal, 10).frame(height: 26)
-                                    .background(
-                                        Capsule().fill(selected ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.06)))
-                                    )
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(selected ? Theme.primaryLabel : Theme.label2)
+                                    .padding(.horizontal, 9.5).frame(height: 24)
+                                    .background(Capsule().fill(selected ? Theme.primaryFill : Theme.surface2))
                             }
                             .buttonStyle(PressableStyle())
                         }
                     }
                 }
-                .padding(16)
+                .padding(15)
 
                 cardDivider
 
                 HStack {
                     HStack(spacing: 8) {
                         Text("\(clipboard.items.count)")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.accentTop)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.label1)
                             .padding(.horizontal, 8).frame(height: 22)
-                            .background(Capsule().fill(Theme.accent.opacity(0.18)))
+                            .background(Capsule().fill(Theme.surface2))
+                            .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.6))
                         Text("items currently kept")
-                            .font(.system(size: 13))
+                            .font(.system(size: 12.5))
                             .foregroundStyle(Theme.label2)
                     }
                     Spacer()
@@ -486,16 +477,16 @@ struct SettingsView: View {
                         showClearConfirmation = true
                     } label: {
                         Text("Clear history…")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(clipboard.items.isEmpty ? Theme.label3 : Theme.danger)
-                            .padding(.horizontal, 12).frame(height: 28)
-                            .background(Capsule().fill(Theme.danger.opacity(clipboard.items.isEmpty ? 0.05 : 0.14)))
-                            .overlay(Capsule().strokeBorder(Theme.danger.opacity(clipboard.items.isEmpty ? 0.1 : 0.35), lineWidth: 0.75))
+                            .padding(.horizontal, 11).frame(height: 26)
+                            .background(Capsule().fill(Theme.danger.opacity(clipboard.items.isEmpty ? 0.05 : 0.12)))
+                            .overlay(Capsule().strokeBorder(Theme.danger.opacity(clipboard.items.isEmpty ? 0.08 : 0.30), lineWidth: 0.65))
                     }
                     .buttonStyle(PressableStyle())
                     .disabled(clipboard.items.isEmpty)
                 }
-                .padding(16)
+                .padding(15)
             }
             .background(settingsCardBackground)
 
@@ -513,13 +504,13 @@ struct SettingsView: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "plus").font(.system(size: 10.5, weight: .bold))
-                        Text("Add App").font(.system(size: 11.5, weight: .semibold))
+                        Image(systemName: "plus").font(.system(size: 10, weight: .bold))
+                        Text("Add App").font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundStyle(Theme.label1)
-                    .padding(.horizontal, 10).frame(height: 25)
-                    .background(Capsule().fill(Theme.cardGradient))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .background(Capsule().fill(Theme.surface2))
+                    .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -530,7 +521,7 @@ struct SettingsView: View {
                     Self.logger.info("Reset excluded apps to defaults")
                 } label: {
                     Text("Reset defaults")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(settings.excludedBundleIDs == AppSettings.defaultExcludedApps ? Theme.label3 : Theme.label2)
                 }
                 .buttonStyle(.plain)
@@ -540,23 +531,23 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 if settings.excludedBundleIDs.isEmpty {
                     Text("No excluded apps. Passwords & concealed items are still never saved.")
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 12))
                         .foregroundStyle(Theme.label3)
-                        .padding(16)
+                        .padding(15)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     ForEach(Array(settings.excludedBundleIDs.enumerated()), id: \.element) { idx, bundleID in
                         if idx > 0 { cardDivider }
                         excludedAppRow(bundleID: bundleID)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 9)
                     }
                 }
             }
             .background(settingsCardBackground)
 
             Text("Copies made in these apps — plus passwords and concealed pasteboard items — are never saved to Hold.")
-                .font(.system(size: 11.5))
+                .font(.system(size: 11))
                 .foregroundStyle(Theme.label3)
                 .padding(.horizontal, 4)
         }
@@ -574,7 +565,7 @@ struct SettingsView: View {
     // MARK: - Permissions Tab
 
     private var permissionsTab: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             sectionTitle("MACOS PERMISSIONS")
             VStack(spacing: 0) {
                 permissionRow(
@@ -606,7 +597,7 @@ struct SettingsView: View {
             sectionTitle("TROUBLESHOOTING")
             VStack(spacing: 0) {
                 HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 2.5) {
                         Text("Permissions stuck?")
                             .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(Theme.label1)
@@ -619,15 +610,15 @@ struct SettingsView: View {
                         Permissions.resetAndAskAgain()
                     } label: {
                         Text("Reset & Ask")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(Theme.label1)
-                            .padding(.horizontal, 12).frame(height: 28)
-                            .background(Capsule().fill(Theme.cardHoverGradient))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                            .padding(.horizontal, 12).frame(height: 27)
+                            .background(Capsule().fill(Theme.surface2))
+                            .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.65))
                     }
                     .buttonStyle(PressableStyle())
                 }
-                .padding(16)
+                .padding(15)
 
                 if Permissions.isTranslocated {
                     cardDivider
@@ -640,24 +631,24 @@ struct SettingsView: View {
                             Permissions.moveToApplicationsAndRelaunch()
                         } label: {
                             Text("Move to Applications")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 12).frame(height: 28)
-                                .background(Capsule().fill(Theme.accentGradient))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(Theme.primaryLabel)
+                                .padding(.horizontal, 12).frame(height: 27)
+                                .background(Capsule().fill(Theme.primaryFill))
                         }
                         .buttonStyle(PressableStyle())
                     }
-                    .padding(16)
+                    .padding(15)
                 }
             }
             .background(settingsCardBackground)
 
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 13))
+                    .font(.system(size: 12.5))
                     .foregroundStyle(Theme.success)
                 Text("Clipboard, Grab, and Fit run 100% on your Mac. Ask only sends a frame when you explicitly ask a question (or stays offline in Local mode).")
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Theme.label2)
             }
             .padding(.horizontal, 4)
@@ -668,30 +659,30 @@ struct SettingsView: View {
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 10.5, weight: .bold))
-            .tracking(1.0)
+            .font(.system(size: 10, weight: .semibold))
+            .tracking(0.9)
             .foregroundStyle(Theme.label3)
             .padding(.horizontal, 4)
     }
 
     private var settingsCardBackground: some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .fill(Theme.cardFill)
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Theme.surface1)
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.085), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Theme.hairline, lineWidth: 0.7)
             )
     }
 
     private var cardDivider: some View {
-        Rectangle().fill(Theme.separator).frame(height: 1).padding(.leading, 16)
+        Rectangle().fill(Theme.separator).frame(height: 0.75).padding(.leading, 15)
     }
 
     private func toggleRow(title: String, detail: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.label1)
                 Text(detail)
                     .font(.system(size: 11.5))
@@ -702,8 +693,8 @@ struct SettingsView: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 15)
+        .padding(.vertical, 11)
     }
 
     private func triggerName(_ option: TriggerKeys) -> String {
@@ -730,7 +721,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(displayName(for: bundleID))
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                 if displayName(for: bundleID) != bundleID {
@@ -747,8 +738,8 @@ struct SettingsView: View {
                 symbol: "minus",
                 help: "Remove \(displayName(for: bundleID))",
                 tint: Theme.label2,
-                hoverFill: Theme.danger.opacity(0.85),
-                size: 22
+                hoverFill: Theme.danger,
+                size: 21
             ) {
                 removeExcludedApp(bundleID)
             }
@@ -761,28 +752,28 @@ struct SettingsView: View {
         granted: Bool,
         openAction: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 13) {
             ZStack {
                 Circle()
-                    .fill((granted ? Theme.success : Theme.warning).opacity(0.18))
-                    .frame(width: 34, height: 34)
+                    .fill((granted ? Theme.success : Theme.warning).opacity(0.14))
+                    .frame(width: 32, height: 32)
                 Image(systemName: granted ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .font(.system(size: 18))
+                    .font(.system(size: 16))
                     .foregroundStyle(granted ? Theme.success : Theme.warning)
             }
             .accessibilityLabel(granted ? "Granted" : "Not granted")
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 7) {
+                HStack(spacing: 6) {
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                     Text(granted ? "ON" : "NEEDED")
-                        .font(.system(size: 9, weight: .heavy, design: .rounded))
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
                         .tracking(0.6)
                         .foregroundStyle(granted ? Theme.success : Theme.warning)
-                        .padding(.horizontal, 6).frame(height: 16)
-                        .background(Capsule().fill((granted ? Theme.success : Theme.warning).opacity(0.16)))
+                        .padding(.horizontal, 6).frame(height: 15)
+                        .background(Capsule().fill((granted ? Theme.success : Theme.warning).opacity(0.14)))
                 }
                 Text(detail)
                     .font(.system(size: 11.5))
@@ -793,15 +784,15 @@ struct SettingsView: View {
 
             Button(action: openAction) {
                 Text(granted ? "Settings" : "Enable…")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(granted ? Theme.label2 : .white)
-                    .padding(.horizontal, 13).frame(height: 28)
-                    .background(Capsule().fill(granted ? AnyShapeStyle(Theme.cardGradient) : AnyShapeStyle(Theme.accentGradient)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(granted ? 0.12 : 0.25), lineWidth: 0.75))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(granted ? Theme.label2 : Theme.primaryLabel)
+                    .padding(.horizontal, 12).frame(height: 27)
+                    .background(Capsule().fill(granted ? Theme.surface2 : Theme.primaryFill))
+                    .overlay(Capsule().strokeBorder(granted ? Theme.hairlineHover : Color.white, lineWidth: 0.65))
             }
             .buttonStyle(PressableStyle())
         }
-        .padding(16)
+        .padding(15)
     }
 
     private func displayName(for bundleID: String) -> String {

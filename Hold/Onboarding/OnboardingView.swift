@@ -1,8 +1,8 @@
-// OWNER: Gemini task 3. Polished to match Hold's obsidian + violet brand aesthetic.
 import os
 import SwiftUI
 
-/// First-launch window: permissions + interactive "hold ⌥⌘ now" stage. Hosted in a 560×668 window.
+/// First-launch setup window in Apple Setup Assistant / Pro hardware aesthetic.
+/// Pure charcoal-black canvas, machined monochrome HoldMark, crisp grouped cards, pure-white CTAs.
 struct OnboardingView: View {
     @ObservedObject var events: GestureEvents
     @ObservedObject var settings: AppSettings
@@ -14,7 +14,6 @@ struct OnboardingView: View {
     @State private var keysPressed = false
     @State private var ringBurst = false
     @State private var appeared = false
-    @State private var haloBreathe = false
 
     private static let logger = Logger(subsystem: "app.hold.Hold", category: "Onboarding")
 
@@ -23,7 +22,7 @@ struct OnboardingView: View {
     }
 
     private var keyPressAnimation: Animation {
-        Theme.Motion.reduce ? .easeInOut(duration: 0.15) : .spring(response: 0.28, dampingFraction: 0.65)
+        Theme.Motion.reduce ? .easeInOut(duration: 0.15) : .spring(response: 0.26, dampingFraction: 0.68)
     }
 
     private var readySteps: Int {
@@ -32,15 +31,7 @@ struct OnboardingView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Theme.panelFill.ignoresSafeArea()
-            RadialGradient(
-                colors: [Theme.accent.opacity(haloBreathe ? 0.28 : 0.18), Theme.accent.opacity(0.04), .clear],
-                center: .top,
-                startRadius: 16,
-                endRadius: 380
-            )
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+            Theme.windowFill.ignoresSafeArea()
 
             VStack(spacing: 0) {
                 heroSection
@@ -62,17 +53,12 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 34)
         }
-        .frame(width: 560, height: 668)
+        .frame(width: 560, height: 660)
         .preferredColorScheme(.dark)
-        .tint(Theme.accent)
+        .tint(.white)
         .onAppear {
             hasCompletedHold = events.holdCount > 0
             appeared = true
-            if !Theme.Motion.reduce {
-                withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
-                    haloBreathe = true
-                }
-            }
         }
         .task {
             refreshPermissions()
@@ -92,7 +78,7 @@ struct OnboardingView: View {
                 keysPressed = true
             }
             if !Theme.Motion.reduce {
-                withAnimation(.easeOut(duration: 0.7)) { ringBurst = true }
+                withAnimation(.easeOut(duration: 0.65)) { ringBurst = true }
             }
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(180))
@@ -107,39 +93,28 @@ struct OnboardingView: View {
 
     private var heroSection: some View {
         VStack(spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(Theme.accent.opacity(haloBreathe ? 0.32 : 0.2))
-                    .frame(width: 122, height: 122)
-                    .blur(radius: 26)
+            HoldMark()
+                .frame(width: 72, height: 72)
+                .shadow(color: .black.opacity(0.6), radius: 18, y: 8)
+                .padding(.bottom, 2)
 
-                HoldMark()
-                    .frame(width: 78, height: 78)
-                    .shadow(color: Theme.accentBottom.opacity(0.45), radius: 20, y: 9)
-            }
-            .padding(.bottom, 1)
+            Text("Welcome to Hold")
+                .font(.system(size: 28, weight: .bold))
+                .tracking(-0.7)
+                .foregroundStyle(Theme.label1)
 
-            HStack(spacing: 6) {
-                Text("Welcome to")
-                    .foregroundStyle(Theme.label1)
-                Text("Hold")
-                    .foregroundStyle(Theme.brandGradient)
-            }
-            .font(.system(size: 30, weight: .bold))
-            .tracking(-0.8)
-
-            Text("Your MacBook\u{2019}s notch, finally useful.")
-                .font(.system(size: 14, weight: .medium))
+            Text("Your MacBook\u{2019}s notch, built like hardware.")
+                .font(.system(size: 13.5, weight: .regular))
                 .foregroundStyle(Theme.label2)
 
             HStack(spacing: 6) {
                 featureChip("arrow.down.right.and.arrow.up.left", "Fit")
-                featureChip("square.grid.2x2", "Windows")
+                featureChip("macwindow.on.rectangle", "Windows")
                 featureChip("doc.on.clipboard", "Clipboard")
                 featureChip("folder", "Files")
-                featureChip("sparkles", "Ask")
+                featureChip("text.bubble", "Ask")
             }
-            .padding(.top, 3)
+            .padding(.top, 4)
         }
         .multilineTextAlignment(.center)
         .modifier(StaggerIn(index: 0, on: appeared))
@@ -154,9 +129,9 @@ struct OnboardingView: View {
             stepDot(title: "Try \(settings.trigger.label)", done: hasCompletedHold)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(Capsule().fill(Color.white.opacity(0.04)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.07), lineWidth: 0.75))
+        .padding(.vertical, 6.5)
+        .background(Capsule().fill(Theme.surface1))
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.7))
         .animation(popAnimation, value: readySteps)
         .modifier(StaggerIn(index: 1, on: appeared))
     }
@@ -169,7 +144,7 @@ struct OnboardingView: View {
                     .frame(width: 14, height: 14)
                 if done {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 8, weight: .black))
+                        .font(.system(size: 8, weight: .bold))
                         .foregroundStyle(.white)
                 }
             }
@@ -188,19 +163,19 @@ struct OnboardingView: View {
     private func featureChip(_ symbol: String, _ title: String) -> some View {
         HStack(spacing: 4.5) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Theme.accentTop)
+                .font(.system(size: 9.5, weight: .semibold))
+                .foregroundStyle(Theme.label2)
             Text(title)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Theme.label2)
         }
         .padding(.horizontal, 8.5).frame(height: 23)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.09), lineWidth: 0.7))
+        .background(Capsule().fill(Theme.surface1))
+        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 0.65))
     }
 
     private var permissionsSection: some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 8) {
             permissionCard(
                 title: "Accessibility",
                 detail: "Hold gesture (\(settings.trigger.label)), instant paste, paste-in-order, and window actions.",
@@ -255,38 +230,32 @@ struct OnboardingView: View {
         return VStack(spacing: 9) {
             ZStack {
                 Capsule()
-                    .fill((hasCompletedHold ? Theme.success : Theme.accent).opacity(hasCompletedHold ? 0.32 : (canTry ? 0.16 : 0.06)))
-                    .frame(width: 158, height: 54)
-                    .blur(radius: 20)
-                    .animation(Theme.Motion.reduce ? .easeInOut(duration: 0.2) : .easeOut(duration: 0.4), value: hasCompletedHold)
-
-                Capsule()
-                    .stroke(Theme.success.opacity(ringBurst ? 0 : (hasCompletedHold ? 0.85 : 0)), lineWidth: 2)
-                    .frame(width: 114, height: 48)
-                    .scaleEffect(ringBurst ? 1.65 : 0.9)
+                    .stroke(Theme.success.opacity(ringBurst ? 0 : (hasCompletedHold ? 0.8 : 0)), lineWidth: 1.75)
+                    .frame(width: 110, height: 48)
+                    .scaleEffect(ringBurst ? 1.55 : 0.92)
 
                 HStack(spacing: 10) {
                     ForEach(settings.trigger.symbols, id: \.self) { symbol in
                         Keycap(label: symbol, size: 42, lit: keysPressed || hasCompletedHold)
-                            .scaleEffect(keysPressed ? 0.91 : 1.0)
+                            .scaleEffect(keysPressed ? 0.92 : 1.0)
                     }
                 }
-                .opacity(canTry || hasCompletedHold ? 1 : 0.48)
+                .opacity(canTry || hasCompletedHold ? 1 : 0.45)
             }
 
             HStack(spacing: 6) {
                 if hasCompletedHold {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(Theme.success)
                         .transition(.scale.combined(with: .opacity))
                 }
                 Text(tryItPrompt)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(hasCompletedHold ? Theme.success : (canTry ? Theme.label1 : Theme.label3))
             }
-            .animation(.easeInOut(duration: 0.2), value: hasCompletedHold)
-            .animation(.easeInOut(duration: 0.2), value: canTry)
+            .animation(.easeInOut(duration: 0.18), value: hasCompletedHold)
+            .animation(.easeInOut(duration: 0.18), value: canTry)
         }
         .modifier(StaggerIn(index: 5, on: appeared))
     }
@@ -302,7 +271,7 @@ struct OnboardingView: View {
             HStack(spacing: 10) {
                 Image(systemName: "power.circle.fill")
                     .font(.system(size: 14))
-                    .foregroundStyle(settings.launchAtLogin ? Theme.accentTop : Theme.label3)
+                    .foregroundStyle(settings.launchAtLogin ? Theme.label1 : Theme.label3)
                 Text("Launch Hold automatically at login")
                     .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(Theme.label2)
@@ -314,8 +283,8 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.075), lineWidth: 0.8))
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface1))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.7))
 
             Button {
                 Feel.engage()
@@ -323,21 +292,16 @@ struct OnboardingView: View {
                 Self.logger.info("Onboarding completed")
                 onFinish()
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 7) {
                     Text(hasAccessibility && hasScreenRecording ? "Start using Hold" : "Continue to Hold")
-                        .font(.system(size: 14.5, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                     Image(systemName: "arrow.right")
-                        .font(.system(size: 12.5, weight: .bold))
+                        .font(.system(size: 12, weight: .bold))
                 }
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 12)
-                .background(Capsule().fill(Theme.accentGradient))
-                .overlay(
-                    Capsule()
-                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
-                )
-                .shadow(color: Theme.accent.opacity(0.45), radius: 16, y: 6)
+                .foregroundStyle(Theme.primaryLabel)
+                .padding(.horizontal, 30)
+                .padding(.vertical, 11)
+                .background(Capsule().fill(Theme.primaryFill))
             }
             .buttonStyle(PressableStyle())
         }
@@ -378,25 +342,23 @@ struct OnboardingView: View {
                 if granted {
                     HStack(spacing: 5) {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 14, weight: .semibold))
                         Text("Ready")
                             .font(.system(size: 11.5, weight: .semibold))
                     }
                     .foregroundStyle(Theme.success)
-                    .padding(.horizontal, 10).frame(height: 28)
+                    .padding(.horizontal, 10).frame(height: 27)
                     .background(Capsule().fill(Theme.success.opacity(0.14)))
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .transition(.scale(scale: 0.7).combined(with: .opacity))
                     .accessibilityLabel("\(title) granted")
                 } else {
                     Button(action: action) {
                         Text("Allow…")
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.primaryLabel)
                             .padding(.horizontal, 14)
-                            .frame(height: 28)
-                            .background(Capsule().fill(Theme.accentGradient))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75))
-                            .shadow(color: Theme.accent.opacity(0.35), radius: 8)
+                            .frame(height: 27)
+                            .background(Capsule().fill(Theme.primaryFill))
                     }
                     .buttonStyle(PressableStyle())
                     .transition(.opacity)
@@ -407,12 +369,12 @@ struct OnboardingView: View {
         .padding(.horizontal, 15)
         .padding(.vertical, 11)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(granted ? Theme.success.opacity(0.06) : Theme.cardFill)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(granted ? Theme.success.opacity(0.06) : Theme.surface1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .strokeBorder(granted ? Theme.success.opacity(0.32) : Color.white.opacity(0.09), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .strokeBorder(granted ? Theme.success.opacity(0.30) : Theme.hairline, lineWidth: 0.75)
         )
     }
 
@@ -430,16 +392,34 @@ struct OnboardingView: View {
     }
 }
 
-/// 88 pt rounded violet square with top and bottom notches cut so the negative space forms an H.
+/// Sculpted anodized titanium/obsidian Hold hardware mark with negative-space notch H.
 private struct HoldMark: View {
     var body: some View {
-        HoldMarkShape()
-            .fill(Theme.accentGradient, style: FillStyle(eoFill: true))
-            .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 21, style: .continuous)
-                    .strokeBorder(Theme.specularBorder, lineWidth: 1)
-            )
+        ZStack {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x262629), Color(hex: 0x0A0A0C)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            HoldMarkShape()
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white, Color(hex: 0xC8C8CE)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    style: FillStyle(eoFill: true)
+                )
+                .padding(14)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .strokeBorder(Theme.specularBorder, lineWidth: 0.9)
+        )
     }
 }
 

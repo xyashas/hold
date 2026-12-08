@@ -106,10 +106,10 @@ enum SuckIntoNotch {
         ) else { return nil }
 
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
-        ctx.setFillColor(NSColor(hex: 0x151320, alpha: 0.96).cgColor)
+        ctx.setFillColor(NSColor(hex: 0x131315, alpha: 0.96).cgColor)
         ctx.fill(rect)
-        ctx.setStrokeColor(NSColor(hex: 0x7C6CFF, alpha: 0.35).cgColor)
-        ctx.setLineWidth(2)
+        ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.16).cgColor)
+        ctx.setLineWidth(1.5)
         ctx.stroke(rect.insetBy(dx: 1, dy: 1))
         return ctx.makeImage()
     }

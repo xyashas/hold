@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Collect mode's strip under the notch: the tray of things you've copied, in paste order.
-/// Click a chip (or its "Next" button) to paste it next; hover to remove it.
+/// Collect mode's Dynamic Island strip under the notch: pure black hardware shell,
+/// crisp monochrome progress gauge, and tactile pure-white "NEXT · ⌘V" chip focus.
 struct TrayStripView: View {
     let notchHeight: CGFloat
     @EnvironmentObject var collect: CollectController
@@ -11,38 +11,38 @@ struct TrayStripView: View {
     @State private var hoverDone = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 ZStack {
                     if collect.tray.isEmpty {
                         Circle()
-                            .fill(Theme.accent.opacity(pulse ? 0.3 : 0.1))
-                            .frame(width: 17, height: 17)
-                            .scaleEffect(pulse ? 1.25 : 0.85)
-                        Circle().fill(Theme.accentTop).frame(width: 7.5, height: 7.5)
-                            .shadow(color: Theme.accent, radius: pulse ? 7 : 2)
+                            .fill(Color.white.opacity(pulse ? 0.24 : 0.08))
+                            .frame(width: 16, height: 16)
+                            .scaleEffect(pulse ? 1.2 : 0.85)
+                        Circle().fill(Color.white).frame(width: 6.5, height: 6.5)
                     } else {
-                        Circle().stroke(Color.white.opacity(0.12), lineWidth: 2.8)
+                        Circle().stroke(Color.white.opacity(0.14), lineWidth: 2.2)
                         Circle().trim(from: 0, to: max(0.06, progress))
                             .stroke(
-                                collect.remaining == 0 ? AnyShapeStyle(Theme.success) : AnyShapeStyle(Theme.accentGradient),
-                                style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
+                                collect.remaining == 0 ? Theme.success : Color.white,
+                                style: StrokeStyle(lineWidth: 2.2, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
                         if collect.remaining == 0 {
                             Image(systemName: "checkmark")
-                                .font(.system(size: 8.5, weight: .black))
+                                .font(.system(size: 8, weight: .bold))
                                 .foregroundStyle(Theme.success)
                                 .transition(.scale.combined(with: .opacity))
                         } else {
                             Text("\(collect.remaining)")
                                 .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                                .monospacedDigit()
                                 .foregroundStyle(Theme.label1)
                                 .contentTransition(.numericText())
                         }
                     }
                 }
-                .frame(width: 19, height: 19)
+                .frame(width: 18, height: 18)
                 .animation(Theme.Motion.pop, value: progress)
                 .onAppear {
                     guard !Theme.Motion.reduce else { return }
@@ -50,7 +50,7 @@ struct TrayStripView: View {
                 }
 
                 Text(headline)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(collect.needsAccessibility ? Theme.warning : Theme.label1)
                     .lineLimit(1)
                     .contentTransition(.numericText())
@@ -58,12 +58,12 @@ struct TrayStripView: View {
 
                 if collect.isAuto && !collect.needsAccessibility {
                     Text("AUTO")
-                        .font(.system(size: 9, weight: .heavy, design: .rounded))
-                        .tracking(0.8)
-                        .foregroundStyle(Theme.accentTop)
-                        .padding(.horizontal, 6.5).frame(height: 17)
-                        .background(Capsule().fill(Theme.accent.opacity(0.2)))
-                        .overlay(Capsule().strokeBorder(Theme.accent.opacity(0.45), lineWidth: 0.75))
+                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .tracking(0.7)
+                        .foregroundStyle(Theme.label1)
+                        .padding(.horizontal, 6).frame(height: 16)
+                        .background(Capsule().fill(Theme.surface2))
+                        .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                         .help("Started automatically when you copied a few things in a row. Toggle in Settings.")
                 }
 
@@ -74,12 +74,12 @@ struct TrayStripView: View {
                         Permissions.requestAndOpenAccessibility()
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "lock.open.fill").font(.system(size: 9.5, weight: .bold))
+                            Image(systemName: "lock.open.fill").font(.system(size: 9, weight: .bold))
                             Text("Allow Accessibility").font(.system(size: 11, weight: .semibold))
                         }
                         .foregroundStyle(.black)
                         .padding(.horizontal, 10)
-                        .frame(height: 23)
+                        .frame(height: 22)
                         .background(Capsule().fill(Theme.warning))
                     }
                     .buttonStyle(PressableStyle())
@@ -88,34 +88,34 @@ struct TrayStripView: View {
                 Button { collect.stop() } label: {
                     HStack(spacing: 4) {
                         Image(systemName: collect.isAuto && collect.nextIndex == 0 ? "xmark" : "checkmark")
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(.system(size: 9, weight: .bold))
                         Text(collect.isAuto && collect.nextIndex == 0 ? "Dismiss" : "Done")
-                            .font(.system(size: 11.5, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(Theme.label1)
+                    .foregroundStyle(hoverDone ? Theme.primaryLabel : Theme.label1)
                     .padding(.horizontal, 10)
-                    .frame(height: 23)
-                    .background(Capsule().fill(hoverDone ? Color.white.opacity(0.18) : Theme.tabFill))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(hoverDone ? 0.2 : 0.1), lineWidth: 0.75))
+                    .frame(height: 22)
+                    .background(Capsule().fill(hoverDone ? Theme.primaryFill : Theme.surface2))
+                    .overlay(Capsule().strokeBorder(hoverDone ? Color.white : Theme.hairlineHover, lineWidth: 0.6))
                 }
                 .buttonStyle(PressableStyle())
-                .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hoverDone = h } }
+                .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hoverDone = h } }
                 .help(collect.isAuto ? "Stop collecting. ⌘V pastes your last copy as usual." : "Stop collecting and restore your previous clipboard.")
             }
 
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 7) {
                         if collect.tray.isEmpty {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 7) {
                                 Image(systemName: "doc.on.doc")
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(Theme.accentTop.opacity(0.75))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(Theme.label2)
                                 Text("Copy anything with ⌘C — each copy queues here in paste order.")
-                                    .font(.system(size: 12))
+                                    .font(.system(size: 11.5))
                                     .foregroundStyle(Theme.label2)
                             }
-                            .frame(height: 42)
+                            .frame(height: 40)
                         }
                         ForEach(Array(collect.tray.enumerated()), id: \.element.id) { i, item in
                             TrayChip(
@@ -129,8 +129,8 @@ struct TrayStripView: View {
                             )
                             .id(item.id)
                             .transition(.asymmetric(
-                                insertion: .scale(scale: 0.65, anchor: .leading).combined(with: .opacity),
-                                removal: .scale(scale: 0.8).combined(with: .opacity)
+                                insertion: .scale(scale: 0.72, anchor: .leading).combined(with: .opacity),
+                                removal: .scale(scale: 0.85).combined(with: .opacity)
                             ))
                         }
                     }
@@ -149,8 +149,8 @@ struct TrayStripView: View {
                 }
             }
         }
-        .padding(.top, notchHeight + 10)
-        .padding(.horizontal, 18)
+        .padding(.top, notchHeight + 9)
+        .padding(.horizontal, 16)
     }
 
     private var progress: CGFloat {
@@ -179,61 +179,58 @@ struct TrayChip: View {
     var onPick: () -> Void = {}
     var onRemove: () -> Void = {}
     @State private var hovering = false
-    /// A little hop the moment this item is pasted.
     @State private var hop = false
-    /// The "next up" chip breathes gently so your eye locks onto it.
-    @State private var breathe = false
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             ZStack {
                 Circle().fill(
                     pasted
-                        ? AnyShapeStyle(Theme.successGradient)
-                        : (isNext ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.white.opacity(0.14)))
+                        ? Theme.success
+                        : (isNext ? Theme.primaryFill : Theme.surface3)
                 )
                 if pasted {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 9, weight: .black))
+                        .font(.system(size: 8.5, weight: .bold))
                         .foregroundStyle(.white)
                         .transition(.scale.combined(with: .opacity))
                 } else {
                     Text("\(index)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(isNext ? Theme.primaryLabel : Theme.label1)
                         .contentTransition(.numericText())
                 }
             }
-            .frame(width: 19, height: 19)
-            .shadow(color: isNext ? Theme.accent.opacity(0.75) : .clear, radius: 6)
+            .frame(width: 18, height: 18)
 
             if let image {
                 Image(nsImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 26, height: 26)
                     .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.15), lineWidth: 0.75))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.6))
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         if item.kind == .link {
-                            Image(systemName: "link").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.selection)
+                            Image(systemName: "link").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.systemBlue)
                         }
                         Text(item.title)
-                            .font(.system(size: 12, weight: isNext ? .semibold : .medium))
+                            .font(.system(size: 11.5, weight: isNext ? .semibold : .medium))
                             .foregroundStyle(pasted ? Theme.label3 : Theme.label1)
                             .strikethrough(pasted, color: Theme.label3.opacity(0.6))
                             .lineLimit(1)
                     }
                     if isNext {
                         Text("NEXT · ⌘V")
-                            .font(.system(size: 8.5, weight: .heavy, design: .rounded))
+                            .font(.system(size: 8, weight: .bold, design: .rounded))
                             .tracking(0.6)
-                            .foregroundStyle(Theme.accentTop)
+                            .foregroundStyle(Theme.label2)
                     }
                 }
-                .frame(maxWidth: 152, alignment: .leading)
+                .frame(maxWidth: 148, alignment: .leading)
             }
 
             if hovering && !pasted {
@@ -242,9 +239,9 @@ struct TrayChip: View {
                         IconActionButton(
                             symbol: "arrow.uturn.left",
                             help: "Paste this one next",
-                            tint: Theme.accentTop,
-                            hoverFill: Theme.accent.opacity(0.32),
-                            size: 19,
+                            tint: Theme.label1,
+                            hoverFill: Theme.surface3,
+                            size: 18,
                             action: onPick
                         )
                     }
@@ -252,49 +249,43 @@ struct TrayChip: View {
                         symbol: "xmark",
                         help: "Remove from tray",
                         tint: Theme.label2,
-                        hoverFill: Theme.danger.opacity(0.85),
-                        size: 19,
+                        hoverFill: Theme.danger,
+                        size: 18,
                         action: onRemove
                     )
                 }
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(.scale(scale: 0.65).combined(with: .opacity))
             }
         }
-        .padding(.leading, 9).padding(.trailing, hovering && !pasted ? 7 : 11)
-        .frame(height: 42)
+        .padding(.leading, 8).padding(.trailing, hovering && !pasted ? 6 : 10)
+        .frame(height: 40)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .fill(
                     pasted
-                        ? AnyShapeStyle(Theme.success.opacity(0.12))
-                        : (isNext ? AnyShapeStyle(Theme.selectionGradient) : AnyShapeStyle(Theme.cardGradient))
+                        ? Theme.success.opacity(0.10)
+                        : (isNext ? Theme.surface2 : Theme.surface1)
                 )
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(
                     isNext
-                        ? Theme.accent.opacity(0.9)
-                        : (pasted ? Theme.success.opacity(0.35) : Color.white.opacity(hovering ? 0.2 : 0.08)),
-                    lineWidth: isNext ? 1.5 : 1
+                        ? Color.white.opacity(0.84)
+                        : (pasted ? Theme.success.opacity(0.32) : (hovering ? Theme.hairlineHover : Theme.hairline)),
+                    lineWidth: isNext ? 1.25 : 0.7
                 )
         )
-        .shadow(color: Theme.accent.opacity(isNext ? (breathe ? 0.52 : 0.22) : 0), radius: breathe ? 12 : 6)
-        .scaleEffect(isNext ? 1.03 : (hovering && !pasted ? 1.015 : 1))
-        .offset(y: hop ? -7 : 0)
-        .opacity(pasted ? 0.72 : 1)
+        .offset(y: hop ? -5 : 0)
+        .opacity(pasted ? 0.68 : 1)
         .onChange(of: pasted) { _, now in
             guard now else { return }
-            withAnimation(.spring(response: 0.18, dampingFraction: 0.5)) { hop = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.55)) { hop = false }
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.58)) { hop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+                withAnimation(.spring(response: 0.26, dampingFraction: 0.65)) { hop = false }
             }
         }
-        .onAppear {
-            guard !Theme.Motion.reduce else { return }
-            withAnimation(.easeInOut(duration: 1.15).repeatForever(autoreverses: true)) { breathe = true }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .onHover { h in withAnimation(Theme.Motion.select) { hovering = h } }
         .onTapGesture { if !pasted && !isNext { onPick() } }
         .help(pasted ? "Pasted" : (isNext ? "Pastes on the next ⌘V" : "Click to move to the front of the paste queue"))
@@ -303,7 +294,7 @@ struct TrayChip: View {
     }
 }
 
-/// A smart-action button: icon + title in a luminous capsule. The primary action is filled.
+/// Tactile monochrome smart-action pill. Prominent = pure crisp white with pitch-black ink.
 struct ActionChip: View {
     let action: SmartAction
     var prominent = false
@@ -311,49 +302,46 @@ struct ActionChip: View {
     @State private var hover = false
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4.5) {
             Image(systemName: action.symbol)
-                .font(.system(size: compact ? 9.5 : 10.5, weight: .bold))
+                .font(.system(size: compact ? 9 : 10, weight: .semibold))
             Text(action.title)
-                .font(.system(size: compact ? 11 : 12, weight: .semibold))
+                .font(.system(size: compact ? 10.5 : 11.5, weight: .semibold))
                 .lineLimit(1)
         }
-        .foregroundStyle(prominent ? Color.white : Theme.label1)
-        .padding(.horizontal, compact ? 9 : 11)
-        .frame(height: compact ? 24 : 28)
+        .foregroundStyle(prominent ? Theme.primaryLabel : Theme.label1)
+        .padding(.horizontal, compact ? 8.5 : 10.5)
+        .frame(height: compact ? 23 : 27)
         .background(
             Capsule().fill(
                 prominent
-                    ? AnyShapeStyle(Theme.accentGradient)
-                    : AnyShapeStyle(hover ? Theme.cardHoverGradient : Theme.cardGradient)
+                    ? (hover ? Color.white.opacity(0.92) : Theme.primaryFill)
+                    : (hover ? Theme.surface3 : Theme.surface2)
             )
         )
         .overlay(
             Capsule().strokeBorder(
-                Color.white.opacity(prominent ? (hover ? 0.38 : 0.24) : (hover ? 0.22 : 0.1)),
-                lineWidth: 0.8
+                prominent ? Color.white : (hover ? Theme.hairlineHover : Theme.hairline),
+                lineWidth: 0.6
             )
         )
-        .shadow(color: Theme.accent.opacity(prominent ? (hover ? 0.65 : 0.38) : 0), radius: hover ? 12 : 6, y: hover ? 2 : 0)
-        .brightness(hover ? 0.06 : 0)
-        .scaleEffect(hover ? 1.03 : 1)
-        .onHover { h in withAnimation(.easeOut(duration: 0.14)) { hover = h } }
+        .scaleEffect(hover ? 1.02 : 1)
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
     }
 }
 
-/// Tactile button press physics with crisp spring rebound.
+/// Tactile button press physics with crisp Apple spring rebound.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .brightness(configuration.isPressed ? -0.05 : 0)
-            .animation(.spring(response: 0.18, dampingFraction: 0.68), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(response: 0.16, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
-/// Live-activity notch toast: "Copied", "Text grabbed", "Session saved", or a notice.
-/// Features spring-in icon choreography, live hex color swatches, source-app kind badges,
-/// single-shot confirmation shockwave, smart action chips, and hover-pausing countdown.
+/// Live-activity Dynamic Island notch toast: pure black housing, crisp content, monochrome chips,
+/// clean confirmation orb, and a razor-thin hover-pausing countdown hairline.
 struct ToastView: View {
     let toast: ToastInfo?
     let notchHeight: CGFloat
@@ -365,54 +353,39 @@ struct ToastView: View {
     @State private var popped = false
     @State private var ringBurst = false
     @State private var iconPop = false
-    /// 1 → 0 over the toast's lifetime: a luminous hairline that pauses on hover.
     @State private var life: CGFloat = 1
 
     private var warn: Bool { toast?.style == .warning }
-    private var tint: Color {
+    private var barTint: Color {
         if let sw = toast?.swatch { return Color(nsColor: sw) }
-        return warn ? Theme.warning : Theme.accentTop
+        return warn ? Theme.warning : Color.white
     }
 
     var body: some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 10) {
             leadingVisual
-                .scaleEffect(iconPop ? 1 : 0.72)
-                .rotationEffect(.degrees(iconPop ? 0 : -6))
+                .scaleEffect(iconPop ? 1 : 0.78)
                 .opacity(iconPop ? 1 : 0)
 
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1.5) {
+                HStack(spacing: 5.5) {
                     Text(toast?.title ?? "Copied")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                         .lineLimit(1)
                     if let badge = toast?.badge {
                         Text(badge)
-                            .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                            .font(.system(size: 9, weight: .bold, design: .rounded))
                             .tracking(0.4)
-                            .foregroundStyle(toast?.swatch != nil ? Color.white : Theme.accentTop)
-                            .padding(.horizontal, 6)
-                            .frame(height: 16)
-                            .background(
-                                Capsule().fill(
-                                    toast?.swatch != nil
-                                        ? Color(nsColor: toast!.swatch!).opacity(0.32)
-                                        : Theme.accent.opacity(0.2)
-                                )
-                            )
-                            .overlay(
-                                Capsule().strokeBorder(
-                                    toast?.swatch != nil
-                                        ? Color(nsColor: toast!.swatch!).opacity(0.6)
-                                        : Theme.accent.opacity(0.38),
-                                    lineWidth: 0.65
-                                )
-                            )
+                            .foregroundStyle(Theme.label1)
+                            .padding(.horizontal, 5.5)
+                            .frame(height: 15)
+                            .background(Capsule().fill(Theme.surface2))
+                            .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                     }
                 }
                 Text(toast?.detail ?? "")
-                    .font(.system(size: 11.5, weight: .regular))
+                    .font(.system(size: 11, weight: .regular))
                     .foregroundStyle(Theme.label2)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -421,39 +394,32 @@ struct ToastView: View {
             Spacer(minLength: 8)
 
             if let acts = toast?.actions, !acts.isEmpty {
-                HStack(spacing: 6) {
+                HStack(spacing: 5.5) {
                     ForEach(acts) { a in
                         Button { onAction(a) } label: { ActionChip(action: a, prominent: a.id == acts.first?.id) }
                             .buttonStyle(PressableStyle())
                     }
                 }
-                .transition(.scale(scale: 0.82, anchor: .trailing).combined(with: .opacity))
+                .transition(.scale(scale: 0.86, anchor: .trailing).combined(with: .opacity))
             } else {
                 confirmationOrb
             }
         }
-        .padding(.top, notchHeight + 8)
-        .padding(.horizontal, 18)
+        .padding(.top, notchHeight + 7)
+        .padding(.horizontal, 16)
         .frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottom) {
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.06))
-                    .frame(height: 2.5)
+                    .fill(Color.white.opacity(0.07))
+                    .frame(height: 1.75)
                 Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.15), tint.opacity(isHovered ? 0.9 : 0.7), Color.white.opacity(0.85)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .frame(height: 2.5)
-                    .shadow(color: tint.opacity(0.65), radius: 4)
+                    .fill(barTint.opacity(isHovered ? 0.88 : 0.52))
+                    .frame(height: 1.75)
                     .scaleEffect(x: isHovered ? 1 : max(0.001, life), anchor: .leading)
             }
-            .padding(.horizontal, 26)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 5.5)
         }
         .contentShape(Rectangle())
         .onHover { onHover($0) }
@@ -462,7 +428,7 @@ struct ToastView: View {
         .onChange(of: toast?.id) { _, _ in start() }
         .onChange(of: isHovered) { _, hovering in
             if hovering {
-                withAnimation(.easeOut(duration: 0.2)) { life = 1 }
+                withAnimation(.easeOut(duration: 0.18)) { life = 1 }
             } else {
                 withAnimation(.linear(duration: 1.2)) { life = 0 }
             }
@@ -472,69 +438,60 @@ struct ToastView: View {
     @ViewBuilder
     private var leadingVisual: some View {
         if let swatch = toast?.swatch {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color(nsColor: swatch))
-                .frame(width: 32, height: 32)
+                .frame(width: 30, height: 30)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.35), lineWidth: 1.2)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.9)
                 )
-                .shadow(color: Color(nsColor: swatch).opacity(0.65), radius: 10, y: 2)
         } else if let img = toast?.image {
             ZStack(alignment: .bottomTrailing) {
                 Image(nsImage: img)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
-                    .frame(width: 36, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .frame(width: 34, height: 34)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Theme.hairlineHover, lineWidth: 0.75)
                     )
-                    .shadow(color: .black.opacity(0.45), radius: 6, y: 2)
                 if let icon = AppIcons.icon(bundleID: toast?.bundleID) {
                     Image(nsImage: icon)
                         .resizable()
-                        .frame(width: 15, height: 15)
-                        .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 3.5, style: .continuous).strokeBorder(Color.black, lineWidth: 1.2))
-                        .offset(x: 3, y: 3)
+                        .frame(width: 14, height: 14)
+                        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(Color.black, lineWidth: 1))
+                        .offset(x: 2.5, y: 2.5)
                 }
             }
         } else if let icon = AppIcons.icon(bundleID: toast?.bundleID) {
             ZStack(alignment: .bottomTrailing) {
                 Image(nsImage: icon)
                     .resizable()
-                    .frame(width: 30, height: 30)
-                    .shadow(color: .black.opacity(0.4), radius: 5, y: 2)
+                    .frame(width: 28, height: 28)
                 if let kind = toast?.kindSymbol {
                     Image(systemName: kind)
-                        .font(.system(size: 7.5, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 15, height: 15)
-                        .background(Circle().fill(Theme.accent))
-                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 1.5))
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(Theme.primaryLabel)
+                        .frame(width: 14, height: 14)
+                        .background(Circle().fill(Theme.primaryFill))
+                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 1.3))
                         .offset(x: 3, y: 3)
                 }
             }
         } else {
-            Image(systemName: toast?.symbol ?? "doc.on.doc.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(warn ? Theme.warning : Theme.accentTop)
-                .frame(width: 32, height: 32)
+            Image(systemName: toast?.symbol ?? "doc.on.doc")
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(warn ? Theme.warning : Theme.label1)
+                .frame(width: 30, height: 30)
                 .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [(warn ? Theme.warning : Theme.accent).opacity(0.26), (warn ? Theme.warning : Theme.accent).opacity(0.1)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(warn ? Theme.warning.opacity(0.14) : Theme.surface2)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder((warn ? Theme.warning : Theme.accent).opacity(0.35), lineWidth: 0.8)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(warn ? Theme.warning.opacity(0.32) : Theme.hairline, lineWidth: 0.7)
                 )
         }
     }
@@ -543,17 +500,16 @@ struct ToastView: View {
         let color = warn ? Theme.warning : Theme.success
         return ZStack {
             Circle()
-                .stroke(color.opacity(ringBurst ? 0 : 0.75), lineWidth: 1.8)
-                .frame(width: 22, height: 22)
-                .scaleEffect(ringBurst ? 2.1 : 0.7)
+                .stroke(color.opacity(ringBurst ? 0 : 0.6), lineWidth: 1.5)
+                .frame(width: 20, height: 20)
+                .scaleEffect(ringBurst ? 1.9 : 0.75)
             Image(systemName: warn ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .font(.system(size: 20))
+                .font(.system(size: 18))
                 .foregroundStyle(color)
-                .shadow(color: color.opacity(0.45), radius: 6)
-                .scaleEffect(popped ? 1 : 0.5)
+                .scaleEffect(popped ? 1 : 0.6)
                 .opacity(popped ? 1 : 0)
         }
-        .frame(width: 24, height: 24)
+        .frame(width: 22, height: 22)
     }
 
     private func start() {
@@ -562,18 +518,18 @@ struct ToastView: View {
         ringBurst = false
         life = 1
 
-        withAnimation(Theme.Motion.pop.delay(0.03)) { iconPop = true }
-        withAnimation(Theme.Motion.pop.delay(0.1)) { popped = true }
+        withAnimation(Theme.Motion.pop.delay(0.02)) { iconPop = true }
+        withAnimation(Theme.Motion.pop.delay(0.08)) { popped = true }
         if !Theme.Motion.reduce {
-            withAnimation(.easeOut(duration: 0.62).delay(0.12)) { ringBurst = true }
+            withAnimation(.easeOut(duration: 0.55).delay(0.10)) { ringBurst = true }
         }
-        let duration = max(0.35, (toast?.duration ?? 1.5) - 0.18)
-        withAnimation(.linear(duration: duration).delay(0.18)) { life = 0 }
+        let duration = max(0.35, (toast?.duration ?? 1.5) - 0.16)
+        withAnimation(.linear(duration: duration).delay(0.16)) { life = 0 }
     }
 }
 
-/// Shown while files are dragged over the notch. Splits cleanly into "Hold on Shelf" (left)
-/// and "Drop to Fit" (right) when Fit is enabled.
+/// Shown while files are dragged over the notch: two crisp matte hardware drop bays
+/// ("Hold on Shelf" left, "Drop to Fit" right) with razor-sharp white active lock-on.
 struct ShelfDropView: View {
     let message: String?
     let notchHeight: CGFloat
@@ -588,17 +544,15 @@ struct ShelfDropView: View {
             if done || !fitEnabled {
                 singleBay(done: done)
             } else {
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     dropBay(
                         active: !hoverFit,
-                        accent: Theme.accent,
                         symbol: "tray.and.arrow.down.fill",
                         title: "Hold on Shelf",
                         subtitle: "Keep ready to drag out"
                     )
                     dropBay(
                         active: hoverFit,
-                        accent: Theme.selection,
                         symbol: "arrow.down.right.and.arrow.up.left",
                         title: "Drop to Fit",
                         subtitle: "Choose an app limit"
@@ -606,16 +560,16 @@ struct ShelfDropView: View {
                 }
             }
         }
-        .padding(.top, notchHeight + 10)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
+        .padding(.top, notchHeight + 9)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 12)
         .animation(Theme.Motion.pop, value: done)
         .animation(Theme.Motion.select, value: hoverFit)
         .onChange(of: done) { _, now in
             guard now else { return }
             Feel.engage()
             ripple = false
-            withAnimation(.easeOut(duration: 0.68)) { ripple = true }
+            withAnimation(.easeOut(duration: 0.6)) { ripple = true }
         }
         .onAppear {
             guard !Theme.Motion.reduce else { return }
@@ -623,95 +577,71 @@ struct ShelfDropView: View {
         }
     }
 
-    private func dropBay(active: Bool, accent: Color, symbol: String, title: String, subtitle: String) -> some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: active ? 2 : 1.25, dash: active ? [7, 4] : [5, 5]))
-            .foregroundStyle(
-                active
-                    ? AnyShapeStyle(LinearGradient(colors: [Theme.accentTop, accent], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    : AnyShapeStyle(Color.white.opacity(0.18))
-            )
+    private func dropBay(active: Bool, symbol: String, title: String, subtitle: String) -> some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: active ? 1.5 : 1, dash: active ? [] : [5, 4]))
+            .foregroundStyle(active ? Color.white.opacity(0.88) : Color.white.opacity(0.18))
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(
-                        RadialGradient(
-                            colors: [accent.opacity(active ? 0.24 : 0.06), accent.opacity(active ? 0.05 : 0.01)],
-                            center: .center,
-                            startRadius: 2,
-                            endRadius: 140
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(active ? Theme.surface2 : Theme.surface1)
             )
             .overlay(
                 HStack(spacing: 10) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(active ? Theme.accentTop : Theme.label2)
-                        .shadow(color: active ? accent.opacity(0.6) : .clear, radius: 8)
-                        .offset(y: active && bounce ? 3 : 0)
-                    VStack(alignment: .leading, spacing: 2) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(active ? Theme.primaryFill : Theme.surface2)
+                        Image(systemName: symbol)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(active ? Theme.primaryLabel : Theme.label2)
+                            .offset(y: active && bounce ? 2 : 0)
+                    }
+                    .frame(width: 32, height: 32)
+
+                    VStack(alignment: .leading, spacing: 1.5) {
                         Text(title)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(active ? Theme.label1 : Theme.label2)
                         Text(subtitle)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10.5, weight: .regular))
                             .foregroundStyle(active ? Theme.label2 : Theme.label3)
                             .lineLimit(1)
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 11)
             )
-            .scaleEffect(active ? 1.015 : 0.985)
+            .scaleEffect(active ? 1.01 : 0.99)
             .opacity(active ? 1 : 0.72)
     }
 
     private func singleBay(done: Bool) -> some View {
-        let color = done ? Theme.success : Theme.accent
-        return RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: done ? [] : [7, 5]))
-            .foregroundStyle(
-                done
-                    ? AnyShapeStyle(Theme.success)
-                    : AnyShapeStyle(LinearGradient(colors: [Theme.accentTop, Theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing))
-            )
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: done ? [] : [6, 5]))
+            .foregroundStyle(done ? Theme.success : Color.white.opacity(0.55))
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(
-                        RadialGradient(
-                            colors: [color.opacity(done ? 0.16 : 0.18), color.opacity(0.04)],
-                            center: .center,
-                            startRadius: 4,
-                            endRadius: 220
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(done ? Theme.success.opacity(0.10) : Theme.surface1)
             )
             .overlay(
-                HStack(spacing: 12) {
+                HStack(spacing: 11) {
                     ZStack {
                         Circle()
-                            .stroke(Theme.success, lineWidth: 2)
-                            .frame(width: 28, height: 28)
-                            .scaleEffect(ripple ? 3.4 : 0.6)
-                            .opacity(ripple ? 0 : (done ? 0.9 : 0))
-                        Circle()
-                            .stroke(Theme.success.opacity(0.5), lineWidth: 1.5)
-                            .frame(width: 28, height: 28)
-                            .scaleEffect(ripple ? 2.2 : 0.6)
-                            .opacity(ripple ? 0 : (done ? 0.7 : 0))
+                            .stroke(Theme.success, lineWidth: 1.6)
+                            .frame(width: 26, height: 26)
+                            .scaleEffect(ripple ? 2.8 : 0.65)
+                            .opacity(ripple ? 0 : (done ? 0.8 : 0))
                         Image(systemName: done ? "checkmark.circle.fill" : "tray.and.arrow.down.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .foregroundStyle(done ? Theme.success : Theme.accentTop)
-                            .shadow(color: color.opacity(0.55), radius: 8)
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(done ? Theme.success : Color.white)
                             .contentTransition(.symbolEffect(.replace))
-                            .offset(y: done || !bounce ? 0 : 4)
-                            .scaleEffect(done ? 1.15 : 1)
+                            .offset(y: done || !bounce ? 0 : 3)
+                            .scaleEffect(done ? 1.1 : 1)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1.5) {
                         Text(message ?? "Drop files onto the notch")
-                            .font(.system(size: 14.5, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(Theme.label1)
                         Text(done ? "Ready to drag out anytime" : "Hold keeps them ready to drag into any app")
-                            .font(.system(size: 11.5))
+                            .font(.system(size: 11))
                             .foregroundStyle(Theme.label2)
                     }
                 }

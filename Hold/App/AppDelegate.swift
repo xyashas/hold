@@ -117,7 +117,7 @@ import SwiftUI
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
-            w.backgroundColor = .black
+            w.backgroundColor = NSColor(hex: 0x0C0C0E)
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: SettingsView(settings: app.settings, clipboard: app.clipboard) { [weak self] in
@@ -133,12 +133,13 @@ import SwiftUI
 
     func showOnboarding() {
         if onboardingWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 668),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 660),
                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.title = "Welcome to Hold"
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
-            w.backgroundColor = .black
+            w.backgroundColor = NSColor(hex: 0x0C0C0E)
             w.appearance = NSAppearance(named: .darkAqua)
             w.isReleasedWhenClosed = false
             let view = OnboardingView(events: app.gestureEvents, settings: app.settings) { [weak self] in

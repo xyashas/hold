@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Clean, spacious window card: live thumbnail, crisp app + title, and ONLY a subtle
-/// macOS-style ✕ close dot on hover (Quit & Preview stay in right-click / shortcuts).
+/// Live window card: crisp macOS window thumbnail, subtle hover close dot,
+/// and a razor-clean Apple white focus ring when selected (zero neon glow).
 struct WindowCard: View, Equatable {
     let window: WindowInfo
     let thumbnail: NSImage?
@@ -18,31 +18,25 @@ struct WindowCard: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 7) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.042))
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface1)
                 if let t = thumbnail {
                     Image(nsImage: t)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .scaleEffect(selected ? 1.05 : (hovering ? 1.02 : 1))
-                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.4), value: selected)
-                        .animation(.easeOut(duration: 0.2), value: hovering)
+                        .scaleEffect(selected ? 1.03 : (hovering ? 1.015 : 1))
+                        .animation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.34), value: selected)
+                        .animation(.easeOut(duration: 0.16), value: hovering)
                         .transition(.opacity)
                 } else {
-                    RadialGradient(
-                        colors: [Theme.accent.opacity(0.14), .clear],
-                        center: .center,
-                        startRadius: 2,
-                        endRadius: 90
-                    )
                     Shimmer()
-                    Image(nsImage: icon).resizable().frame(width: 48, height: 48)
-                        .shadow(color: .black.opacity(0.45), radius: 10, y: 4)
+                    Image(nsImage: icon).resizable().frame(width: 42, height: 42)
+                        .shadow(color: .black.opacity(0.45), radius: 8, y: 4)
                 }
             }
-            .animation(.easeOut(duration: 0.25), value: thumbnail != nil)
+            .animation(.easeOut(duration: 0.22), value: thumbnail != nil)
             .overlay(alignment: .topLeading) {
                 if hovering {
                     IconActionButton(
@@ -50,52 +44,49 @@ struct WindowCard: View, Equatable {
                         help: "Close window (⌘W)",
                         tint: Theme.label1,
                         hoverFill: Theme.danger,
-                        size: 22,
+                        size: 20,
                         action: onClose
                     )
-                    .background(Circle().fill(Color.black.opacity(0.65)))
-                    .shadow(color: .black.opacity(0.45), radius: 4, y: 2)
-                    .padding(8)
-                    .transition(.scale(scale: 0.7).combined(with: .opacity))
+                    .background(Circle().fill(Color.black.opacity(0.78)))
+                    .padding(7)
+                    .transition(.scale(scale: 0.72).combined(with: .opacity))
                 }
             }
-            .frame(height: 124)
+            .frame(height: 112)
             .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(
                         selected
-                            ? Theme.selection
-                            : Color.white.opacity(hovering ? 0.22 : 0.085),
-                        lineWidth: selected ? 2 : 1
+                            ? Color.white.opacity(0.88)
+                            : Color.white.opacity(hovering ? 0.24 : 0.09),
+                        lineWidth: selected ? 1.5 : 0.75
                     )
             )
-            .shadow(color: selected ? Theme.selection.opacity(0.42) : .clear, radius: 14, y: 5)
 
-            HStack(spacing: 8) {
-                Image(nsImage: icon).resizable().frame(width: 18, height: 18)
+            HStack(spacing: 7) {
+                Image(nsImage: icon).resizable().frame(width: 16, height: 16)
                 VStack(alignment: .leading, spacing: 1) {
                     Highlight.text(window.appName, query: query)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                         .lineLimit(1)
                     Highlight.text(window.title, query: query)
-                        .font(.system(size: 11))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(selected ? Theme.label2 : Theme.label3)
                         .lineLimit(1)
                 }
             }
             .padding(.horizontal, 2)
         }
-        .scaleEffect(selected ? 1.02 : (hovering ? 1.008 : 1))
+        .scaleEffect(selected ? 1.015 : (hovering ? 1.006 : 1))
         .animation(Theme.Motion.select, value: selected)
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hovering = h } }
     }
 }
 
-/// Ultra-clean Fit-style Clipboard tile (zero hover button clutter; full live preview &
-/// big obvious actions live in `ClipHeroCard` on the left!).
+/// Clean Apple Spotlight-style Clipboard row; rich live preview & primary actions live in `ClipHeroCard`.
 struct ClipRow: View, Equatable {
     let item: ClipItem
     let image: NSImage?
@@ -107,27 +98,27 @@ struct ClipRow: View, Equatable {
     }
 
     var body: some View {
-        HStack(spacing: 13) {
+        HStack(spacing: 11) {
             leading
-                .frame(width: 40, height: 40)
+                .frame(width: 36, height: 36)
                 .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(LinearGradient(colors: [tint.opacity(0.24), tint.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(selected ? Theme.surface3 : Theme.surface2)
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(Color.white.opacity(selected ? 0.22 : 0.1), lineWidth: 0.85)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.white.opacity(selected ? 0.16 : 0.08), lineWidth: 0.6)
                 )
 
-            VStack(alignment: .leading, spacing: 2.5) {
+            VStack(alignment: .leading, spacing: 2) {
                 Highlight.text(primary, query: query)
-                    .font(.system(size: 14, weight: selected ? .semibold : .medium))
+                    .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(meta)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(selected ? Theme.label2 : Theme.label3)
                     .lineLimit(1)
             }
@@ -136,26 +127,25 @@ struct ClipRow: View, Equatable {
 
             if item.pinned {
                 Image(systemName: "pin.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.accentTop)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.label1)
                     .rotationEffect(.degrees(30))
             }
 
             if let icon = AppIcons.icon(bundleID: item.sourceBundleID) {
-                Image(nsImage: icon).resizable().frame(width: 19, height: 19).opacity(selected ? 1 : 0.72)
+                Image(nsImage: icon).resizable().frame(width: 17, height: 17).opacity(selected ? 1 : 0.65)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 66)
+        .padding(.leading, 13)
+        .padding(.trailing, 12)
+        .frame(height: 58)
         .animation(Theme.Motion.select, value: selected)
     }
 
-    private var tint: Color {
+    private var iconTint: Color {
         switch item.kind {
-        case .text: return Color.white
-        case .link: return Theme.selection
-        case .image: return Color(hex: 0xFF7AC8)
-        case .file: return Theme.accent
+        case .link: return Theme.systemBlue
+        default: return selected ? Theme.label1 : Theme.label2
         }
     }
 
@@ -169,17 +159,16 @@ struct ClipRow: View, Equatable {
 
     @ViewBuilder private var leading: some View {
         if let swatch = SmartActions.swatch(for: item) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Color(nsColor: swatch))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.white.opacity(0.32), lineWidth: 1))
-                .shadow(color: Color(nsColor: swatch).opacity(0.55), radius: 6)
-                .padding(4)
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
+                .padding(3.5)
         } else if let image {
             Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
         } else {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(item.kind == .text ? Theme.label2 : tint)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(iconTint)
         }
     }
 
@@ -214,8 +203,7 @@ struct ClipRow: View, Equatable {
     }()
 }
 
-/// Fit-style Left Hero Card for the Clipboard tab: shows a rich live preview of the selected
-/// clip (text, image, glowing hex swatch, link, JSON) plus big, effortless 1-click actions.
+/// Matte graphite Left Hero Card for Clipboard: live preview + crisp pure-white Paste CTA.
 struct ClipHeroCard: View {
     let item: ClipItem
     let image: NSImage?
@@ -231,41 +219,38 @@ struct ClipHeroCard: View {
     let onSmartAction: (SmartAction) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // Top source header
+        VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 if let icon = AppIcons.icon(bundleID: item.sourceBundleID) {
-                    Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+                    Image(nsImage: icon).resizable().frame(width: 18, height: 18)
                 } else {
-                    Image(systemName: "doc.on.clipboard.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Theme.accentTop)
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.label2)
                 }
                 Text(item.sourceAppName ?? kindLabel)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                 Spacer()
                 Text(ClipRow.relative.localizedString(for: item.createdAt, relativeTo: Date()))
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(Theme.label3)
                 IconActionButton(
                     symbol: item.pinned ? "pin.fill" : "pin",
                     help: item.pinned ? "Unpin (⌘P)" : "Pin (⌘P)",
                     tint: Theme.label2,
                     active: item.pinned,
-                    size: 24,
+                    size: 22,
                     action: onPin
                 )
             }
 
-            // Live rich preview stage
             previewStage
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            // Detected smart action pills (if any)
             if !smartActions.isEmpty {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     ForEach(smartActions.prefix(2)) { a in
                         Button { onSmartAction(a) } label: { ActionChip(action: a, prominent: false, compact: true) }
                             .buttonStyle(PressableStyle())
@@ -274,50 +259,47 @@ struct ClipHeroCard: View {
                 }
             }
 
-            // Clean primary action bar
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 Button(action: onPaste) {
                     HStack(spacing: 5) {
-                        Image(systemName: "doc.on.clipboard.fill").font(.system(size: 11, weight: .bold))
-                        Text("Paste").font(.system(size: 12.5, weight: .semibold))
+                        Image(systemName: "doc.on.clipboard.fill").font(.system(size: 10.5, weight: .semibold))
+                        Text("Paste").font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.primaryLabel)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 32)
-                    .background(Capsule().fill(Theme.accentGradient))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.26), lineWidth: 0.75))
-                    .shadow(color: Theme.accent.opacity(0.42), radius: 9, y: 2)
+                    .frame(height: 30)
+                    .background(Capsule().fill(Theme.primaryFill))
                 }
                 .buttonStyle(PressableStyle())
 
                 Button(action: onCopy) {
                     HStack(spacing: 4) {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10.5, weight: .bold))
-                        Text(copied ? "Copied" : "Copy").font(.system(size: 12, weight: .semibold))
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc").font(.system(size: 10, weight: .semibold))
+                        Text(copied ? "Copied" : "Copy").font(.system(size: 11.5, weight: .semibold))
                     }
-                    .foregroundStyle(copied ? .white : Theme.label1)
-                    .padding(.horizontal, 12).frame(height: 32)
-                    .background(Capsule().fill(copied ? AnyShapeStyle(Theme.successGradient) : AnyShapeStyle(Theme.cardGradient)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                    .foregroundStyle(copied ? Color.white : Theme.label1)
+                    .padding(.horizontal, 11).frame(height: 30)
+                    .background(Capsule().fill(copied ? Theme.success : Theme.surface2))
+                    .overlay(Capsule().strokeBorder(copied ? Theme.success : Theme.hairlineHover, lineWidth: 0.6))
                 }
                 .buttonStyle(PressableStyle())
 
                 if fitEnabled, let onFit {
-                    IconActionButton(symbol: "arrow.down.right.and.arrow.up.left", help: "Fit to app limit", tint: Theme.accentTop, hoverFill: Theme.accent, size: 32, action: onFit)
+                    IconActionButton(symbol: "arrow.down.right.and.arrow.up.left", help: "Fit to app limit", tint: Theme.label2, hoverFill: Theme.surface3, size: 30, action: onFit)
                 }
 
-                IconActionButton(symbol: "trash", help: "Delete (⌘⌫)", tint: Theme.label2, hoverFill: Theme.danger, size: 32, action: onDelete)
+                IconActionButton(symbol: "trash", help: "Delete (⌘⌫)", tint: Theme.label2, hoverFill: Theme.danger, size: 30, action: onDelete)
             }
         }
-        .padding(16)
+        .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color.white.opacity(0.052), Color.white.opacity(0.022)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.surface1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.085), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.hairline, lineWidth: 0.75)
         )
     }
 
@@ -337,18 +319,17 @@ struct ClipHeroCard: View {
             let r = Int((srgb.redComponent * 255).rounded())
             let g = Int((srgb.greenComponent * 255).rounded())
             let b = Int((srgb.blueComponent * 255).rounded())
-            VStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+            VStack(spacing: 11) {
+                RoundedRectangle(cornerRadius: 13, style: .continuous)
                     .fill(Color(nsColor: swatch))
-                    .frame(maxWidth: .infinity, maxHeight: 150)
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 1.2))
-                    .shadow(color: Color(nsColor: swatch).opacity(0.5), radius: 18, y: 6)
-                VStack(spacing: 3) {
+                    .frame(maxWidth: .infinity, maxHeight: 136)
+                    .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8))
+                VStack(spacing: 2) {
                     Text((item.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased())
-                        .font(.system(size: 17, weight: .bold, design: .monospaced))
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Theme.label1)
                     Text("rgb(\(r), \(g), \(b))")
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(.system(size: 11.5, design: .monospaced))
                         .foregroundStyle(Theme.label3)
                 }
             }
@@ -356,31 +337,32 @@ struct ClipHeroCard: View {
             Image(nsImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-                .shadow(color: .black.opacity(0.45), radius: 12, y: 4)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.75))
         } else if item.kind == .link {
             let host = URL(string: item.text ?? "")?.host?.replacingOccurrences(of: "www.", with: "") ?? "Link"
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 Spacer(minLength: 4)
                 ZStack {
-                    Circle().fill(Theme.selection.opacity(0.18)).frame(width: 68, height: 68)
+                    Circle().fill(Theme.surface2).frame(width: 56, height: 56)
+                        .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.6))
                     Image(systemName: "globe")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(Theme.selection)
+                        .font(.system(size: 23, weight: .medium))
+                        .foregroundStyle(Theme.systemBlue)
                 }
                 Text(host)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 15.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                 Text(item.text ?? "")
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(size: 11, design: .monospaced))
                     .foregroundStyle(Theme.label2)
                     .multilineTextAlignment(.center)
                     .lineLimit(4)
-                    .padding(10)
+                    .padding(9)
                     .frame(maxWidth: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.045)))
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.45)))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.6))
                 Spacer(minLength: 4)
             }
         } else {
@@ -388,21 +370,21 @@ struct ClipHeroCard: View {
             let pretty = SmartDetector.prettyJSON(raw)
             ScrollView(.vertical, showsIndicators: false) {
                 Text(pretty ?? raw)
-                    .font(pretty != nil ? .system(size: 11.5, design: .monospaced) : .system(size: 13.5))
+                    .font(pretty != nil ? .system(size: 11.5, design: .monospaced) : .system(size: 13))
                     .foregroundStyle(Theme.label1)
                     .lineSpacing(3.5)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(11)
             }
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.white.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 0.8))
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.black.opacity(0.45)))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.6))
         }
     }
 }
 
-/// Fit-style Left Hero Card for the Files tab: large file preview inside a glowing ring,
-/// filename, size, and effortless 1-click Fit / Drag out / Open / Finder / Remove buttons.
+/// Matte graphite Left Hero Card for Files: precision monochrome hardware ring, tabular size,
+/// and pure-white Fit CTA.
 struct FileHeroCard: View {
     let file: ShelfFile?
     let icon: NSImage?
@@ -420,46 +402,43 @@ struct FileHeroCard: View {
     @State private var dropTargeted = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             if let file, let icon {
                 Spacer(minLength: 2)
                 ZStack {
                     Circle()
-                        .fill(RadialGradient(colors: [Theme.selection.opacity(0.18), .clear], center: .center, startRadius: 16, endRadius: 82))
-                        .frame(width: 152, height: 152)
+                        .stroke(Color.white.opacity(0.08), lineWidth: 3)
+                        .frame(width: 120, height: 120)
                     Circle()
                         .stroke(
-                            AngularGradient(
-                                colors: [Theme.selection, Theme.accent, Theme.accentTop, Theme.selection],
-                                center: .center
-                            ),
-                            lineWidth: 4.5
+                            missing ? Theme.danger.opacity(0.6) : Color.white.opacity(0.82),
+                            lineWidth: 3
                         )
-                        .frame(width: 134, height: 134)
-                        .opacity(missing ? 0.35 : 0.85)
+                        .frame(width: 120, height: 120)
                     Image(nsImage: icon)
                         .resizable()
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 72, height: 72)
-                        .shadow(color: .black.opacity(0.55), radius: 12, y: 6)
+                        .frame(width: 64, height: 64)
+                        .shadow(color: .black.opacity(0.5), radius: 10, y: 5)
                 }
                 .contentShape(Circle())
                 .onDrag { url.map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider() }
                 .help("Drag straight out into any app")
 
                 Text(file.name)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                     .truncationMode(.middle)
 
                 Text(missing ? "File missing" : ByteCountFormatter.string(fromByteCount: file.byteSize, countStyle: .file))
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(missing ? Theme.danger : Theme.label1)
 
                 if let folder = url?.deletingLastPathComponent().lastPathComponent, !missing {
                     Text("in \(folder)")
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.label3)
                         .lineLimit(1)
                 }
@@ -470,15 +449,13 @@ struct FileHeroCard: View {
                     if fitEnabled, !missing, let onFit {
                         Button(action: onFit) {
                             HStack(spacing: 5) {
-                                Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 10.5, weight: .bold))
+                                Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 10, weight: .bold))
                                 Text("Fit").font(.system(size: 12, weight: .semibold))
                             }
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.primaryLabel)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 32)
-                            .background(Capsule().fill(Theme.accentGradient))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.26), lineWidth: 0.75))
-                            .shadow(color: Theme.accent.opacity(0.42), radius: 8, y: 2)
+                            .frame(height: 30)
+                            .background(Capsule().fill(Theme.primaryFill))
                         }
                         .buttonStyle(PressableStyle())
                     }
@@ -486,64 +463,63 @@ struct FileHeroCard: View {
                     if !missing, let onOpen {
                         Button(action: onOpen) {
                             Text("Open")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(Theme.label1)
-                                .padding(.horizontal, 12).frame(height: 32)
-                                .background(Capsule().fill(Theme.cardGradient))
-                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75))
+                                .padding(.horizontal, 11).frame(height: 30)
+                                .background(Capsule().fill(Theme.surface2))
+                                .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                         }
                         .buttonStyle(PressableStyle())
                     }
 
                     if !missing, let onReveal {
-                        IconActionButton(symbol: "folder", help: "Show in Finder", tint: Theme.label2, size: 32, action: onReveal)
+                        IconActionButton(symbol: "folder", help: "Show in Finder", tint: Theme.label2, size: 30, action: onReveal)
                     }
                     if let onRemove {
-                        IconActionButton(symbol: "trash", help: "Remove from Shelf", tint: Theme.label2, hoverFill: Theme.danger, size: 32, action: onRemove)
+                        IconActionButton(symbol: "trash", help: "Remove from Shelf", tint: Theme.label2, hoverFill: Theme.danger, size: 30, action: onRemove)
                     }
                 }
             } else {
                 Spacer(minLength: 4)
                 ZStack {
                     Circle()
-                        .strokeBorder(style: StrokeStyle(lineWidth: 2, dash: [7, 6]))
-                        .foregroundStyle(dropTargeted ? Theme.accentTop : Theme.accent.opacity(0.6))
-                        .frame(width: 126, height: 126)
-                        .background(Circle().fill(Theme.accent.opacity(dropTargeted ? 0.2 : 0.08)))
-                    Image(systemName: "tray.and.arrow.down.fill")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(Theme.brandGradient)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1.4, dash: [6, 5]))
+                        .foregroundStyle(dropTargeted ? Color.white : Color.white.opacity(0.24))
+                        .frame(width: 110, height: 110)
+                        .background(Circle().fill(dropTargeted ? Theme.surface2 : Color.white.opacity(0.03)))
+                    Image(systemName: "tray.and.arrow.down")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(dropTargeted ? Color.white : Theme.label2)
                 }
                 Text("Drop files to hold")
-                    .font(.system(size: 15.5, weight: .semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                 Text("Drag them back out into any app anytime")
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(Theme.label3)
                     .multilineTextAlignment(.center)
                 Button(action: onAddFiles) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill").font(.system(size: 12, weight: .semibold))
-                        Text("Choose files…").font(.system(size: 12.5, weight: .semibold))
+                    HStack(spacing: 5.5) {
+                        Image(systemName: "plus").font(.system(size: 11.5, weight: .bold))
+                        Text("Choose files…").font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16).frame(height: 32)
-                    .background(Capsule().fill(Theme.accentGradient))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.75))
+                    .foregroundStyle(Theme.primaryLabel)
+                    .padding(.horizontal, 15).frame(height: 30)
+                    .background(Capsule().fill(Theme.primaryFill))
                 }
                 .buttonStyle(PressableStyle())
                 Spacer(minLength: 4)
             }
         }
-        .padding(18)
+        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(LinearGradient(colors: [Color.white.opacity(dropTargeted ? 0.09 : 0.052), Color.white.opacity(0.022)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(dropTargeted ? Theme.surface2 : Theme.surface1)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(dropTargeted ? Theme.accent : Color.white.opacity(0.085), lineWidth: dropTargeted ? 1.8 : 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(dropTargeted ? Color.white : Theme.hairline, lineWidth: dropTargeted ? 1.4 : 0.75)
         )
         .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
             var collected: [URL] = []
@@ -569,8 +545,7 @@ struct FileHeroCard: View {
     }
 }
 
-/// Fit-style 2-column File Tile (exact same 76pt rounded-15 tile aesthetic as Fit's app tiles!
-/// Zero overlapping corner buttons — full actions live calmly in `FileHeroCard` on the left).
+/// Clean matte 2-column File Tile with crisp monochrome selection.
 struct FileTile: View, Equatable {
     let file: ShelfFile
     let icon: NSImage
@@ -584,57 +559,52 @@ struct FileTile: View, Equatable {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 11) {
             ZStack {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(selected ? Theme.surface3 : Theme.surface2)
                 Image(nsImage: icon)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 30, height: 30)
-                    .shadow(color: .black.opacity(0.45), radius: 5, y: 2)
+                    .frame(width: 26, height: 26)
             }
-            .frame(width: 42, height: 42)
+            .frame(width: 38, height: 38)
 
-            VStack(alignment: .leading, spacing: 2.5) {
+            VStack(alignment: .leading, spacing: 2) {
                 Highlight.text(file.name, query: query)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(missing ? "Missing" : ByteCountFormatter.string(fromByteCount: file.byteSize, countStyle: .file))
-                    .font(.system(size: 11.5, weight: .regular, design: .rounded))
+                    .font(.system(size: 11, weight: .regular, design: .rounded))
+                    .monospacedDigit()
                     .foregroundStyle(missing ? Theme.danger : (selected ? Theme.label2 : Theme.label3))
             }
 
             Spacer(minLength: 4)
         }
-        .padding(.horizontal, 13)
-        .frame(height: 76)
+        .padding(.horizontal, 12)
+        .frame(height: 68)
         .frame(maxWidth: .infinity, alignment: .leading)
         .opacity(missing ? 0.5 : 1)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(
-                    selected
-                        ? AnyShapeStyle(Theme.selectionGradient)
-                        : (hovering ? AnyShapeStyle(Theme.cardHoverGradient) : AnyShapeStyle(Color.white.opacity(0.042)))
-                )
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(selected ? Theme.surface2 : (hovering ? Theme.hoverFill : Theme.surface1))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .strokeBorder(
-                    selected ? Theme.selection : Color.white.opacity(hovering ? 0.22 : 0.085),
-                    lineWidth: selected ? 1.8 : 1
+                    selected ? Color.white.opacity(0.8) : (hovering ? Theme.hairlineHover : Theme.hairline),
+                    lineWidth: selected ? 1.25 : 0.7
                 )
         )
-        .shadow(color: selected ? Theme.selection.opacity(0.32) : .clear, radius: 12, y: 2)
         .animation(Theme.Motion.select, value: selected)
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hovering = h } }
     }
 }
 
-/// Space-bar preview sheet with a clean 2-control action bar.
+/// Space-bar Quick Look preview sheet inside the notch.
 struct PreviewPane: View {
     let result: HoldResult
     var smartActions: [SmartAction] = []
@@ -648,16 +618,16 @@ struct PreviewPane: View {
     @EnvironmentObject var shelf: ShelfStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                headerIcon.frame(width: 24, height: 24)
+                headerIcon.frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .semibold))
                         .foregroundStyle(Theme.label1)
                         .lineLimit(1)
                     Text(subtitle)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11))
                         .foregroundStyle(Theme.label3)
                         .lineLimit(1)
                 }
@@ -666,8 +636,8 @@ struct PreviewPane: View {
                     symbol: "xmark",
                     help: "Close preview (Space or Esc)",
                     tint: Theme.label2,
-                    hoverFill: Color.white.opacity(0.18),
-                    size: 26,
+                    hoverFill: Theme.surface3,
+                    size: 24,
                     action: onClose
                 )
             }
@@ -675,26 +645,26 @@ struct PreviewPane: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            Rectangle().fill(Theme.separator).frame(height: 1)
+            Rectangle().fill(Theme.separator).frame(height: 0.75)
 
             actionBar
         }
-        .padding(18)
+        .padding(16)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(Theme.surfaceElevated)
-                .shadow(color: .black.opacity(0.65), radius: 34, y: 18)
+                .shadow(color: .black.opacity(0.7), radius: 28, y: 14)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Theme.specularBorder, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(Theme.hairlineHover, lineWidth: 0.75)
         )
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
     private var actionBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             primaryActionButton
             ForEach(smartActions.prefix(2)) { a in
                 Button { onSmartAction(a) } label: { ActionChip(action: a, prominent: false) }
@@ -715,16 +685,14 @@ struct PreviewPane: View {
             }
         }()
         return Button { onPerform(.activate) } label: {
-            HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .bold))
-                Text(title).font(.system(size: 12.5, weight: .semibold))
+            HStack(spacing: 5.5) {
+                Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .semibold))
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(height: 31)
-            .background(Capsule().fill(Theme.accentGradient))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
-            .shadow(color: Theme.accent.opacity(0.45), radius: 10, y: 2)
+            .foregroundStyle(Theme.primaryLabel)
+            .padding(.horizontal, 13)
+            .frame(height: 29)
+            .background(Capsule().fill(Theme.primaryFill))
         }
         .buttonStyle(PressableStyle())
     }
@@ -759,14 +727,14 @@ struct PreviewPane: View {
                 Button("Delete Session", role: .destructive) { onPerform(.remove) }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold))
-                Text("More").font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 4.5) {
+                Image(systemName: "ellipsis").font(.system(size: 11.5, weight: .bold))
+                Text("More").font(.system(size: 11.5, weight: .semibold))
             }
             .foregroundStyle(Theme.label1)
-            .padding(.horizontal, 12).frame(height: 30)
-            .background(Capsule().fill(Color.white.opacity(0.08)))
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+            .padding(.horizontal, 11).frame(height: 29)
+            .background(Capsule().fill(Theme.surface2))
+            .overlay(Capsule().strokeBorder(Theme.hairlineHover, lineWidth: 0.65))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
@@ -778,15 +746,15 @@ struct PreviewPane: View {
         case .window(let w): Image(nsImage: windows.appIcon(for: w)).resizable()
         case .clip(let c):
             if let sw = SmartActions.swatch(for: c) {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: sw))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.3), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(nsColor: sw))
+                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.white.opacity(0.28), lineWidth: 0.8))
             } else if let i = AppIcons.icon(bundleID: c.sourceBundleID) {
                 Image(nsImage: i).resizable()
             } else {
-                Image(systemName: "doc.on.clipboard").foregroundStyle(Theme.accentTop)
+                Image(systemName: "doc.on.clipboard").foregroundStyle(Theme.label2)
             }
         case .file(let f): Image(nsImage: shelf.icon(for: f)).resizable()
-        case .session: Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Theme.accentTop)
+        case .session: Image(systemName: "square.stack.3d.up").foregroundStyle(Theme.label1)
         }
     }
 
@@ -817,57 +785,57 @@ struct PreviewPane: View {
         case .window(let w):
             if let t = windows.thumbnails[w.id] {
                 Image(nsImage: t).resizable().aspectRatio(contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.75))
             } else {
-                Image(nsImage: windows.appIcon(for: w)).resizable().frame(width: 96, height: 96)
+                Image(nsImage: windows.appIcon(for: w)).resizable().frame(width: 84, height: 84)
             }
         case .clip(let c):
             switch c.kind {
             case .image:
                 if let img = clipboard.image(for: c) {
                     Image(nsImage: img).resizable().aspectRatio(contentMode: .fit)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.75))
                 }
             case .link:
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 11) {
                     HStack(spacing: 10) {
                         Image(systemName: "globe")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Theme.selection)
-                            .frame(width: 38, height: 38)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.selection.opacity(0.18)))
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(Theme.systemBlue)
+                            .frame(width: 36, height: 36)
+                            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.surface2))
                         Text(URL(string: c.text ?? "")?.host?.replacingOccurrences(of: "www.", with: "") ?? "Link")
-                            .font(.system(size: 24, weight: .bold))
+                            .font(.system(size: 22, weight: .bold))
                             .foregroundStyle(Theme.label1)
                     }
                     Text(c.text ?? "")
-                        .font(.system(size: 13, design: .monospaced))
-                        .foregroundStyle(Theme.selection)
+                        .font(.system(size: 12.5, design: .monospaced))
+                        .foregroundStyle(Theme.systemBlue)
                         .textSelection(.enabled)
                         .lineLimit(5)
-                        .padding(12)
+                        .padding(11)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.05)))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.45)))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.7))
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             case .file:
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(clipboard.fileURLs(for: c).prefix(10).enumerated()), id: \.offset) { _, u in
                             HStack(spacing: 10) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().frame(width: 28, height: 28)
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().frame(width: 26, height: 26)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(u.lastPathComponent).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.label1)
-                                    Text(u.deletingLastPathComponent().path).font(.system(size: 11)).foregroundStyle(Theme.label3).lineLimit(1).truncationMode(.middle)
+                                    Text(u.lastPathComponent).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.label1)
+                                    Text(u.deletingLastPathComponent().path).font(.system(size: 10.5)).foregroundStyle(Theme.label3).lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer()
                             }
                             .padding(8)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.04)))
+                            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.35)))
                         }
                     }
                 }
@@ -879,23 +847,23 @@ struct PreviewPane: View {
                     let formattedJSON = SmartDetector.prettyJSON(raw)
                     ScrollView {
                         Text(formattedJSON ?? raw)
-                            .font(formattedJSON != nil ? .system(size: 13, design: .monospaced) : .system(size: 14.5))
+                            .font(formattedJSON != nil ? .system(size: 12.5, design: .monospaced) : .system(size: 14))
                             .foregroundStyle(Theme.label1)
                             .lineSpacing(4)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(12)
                     }
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.04)))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.black.opacity(0.45)))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.7))
                 }
             }
         case .file(let f):
-            VStack(spacing: 14) {
-                Image(nsImage: shelf.icon(for: f)).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 180, maxHeight: 180)
-                    .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
+            VStack(spacing: 12) {
+                Image(nsImage: shelf.icon(for: f)).resizable().aspectRatio(contentMode: .fit).frame(maxWidth: 164, maxHeight: 164)
+                    .shadow(color: .black.opacity(0.5), radius: 16, y: 8)
                 Text(shelf.url(for: f)?.deletingLastPathComponent().path ?? "")
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: 11.5, design: .monospaced))
                     .foregroundStyle(Theme.label3)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -911,16 +879,15 @@ struct PreviewPane: View {
         let g = Int((srgb.greenComponent * 255).rounded())
         let b = Int((srgb.blueComponent * 255).rounded())
         let hex = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return VStack(spacing: 16) {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return VStack(spacing: 14) {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(Color(nsColor: swatch))
-                .frame(maxWidth: .infinity, maxHeight: 170)
+                .frame(maxWidth: .infinity, maxHeight: 160)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.25), lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
                 )
-                .shadow(color: Color(nsColor: swatch).opacity(0.45), radius: 24, y: 8)
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 colorStat(label: "HEX", value: hex)
                 colorStat(label: "RGB", value: "rgb(\(r), \(g), \(b))")
             }
@@ -929,19 +896,18 @@ struct PreviewPane: View {
     }
 
     private func colorStat(label: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label).font(.system(size: 10, weight: .bold)).tracking(0.8).foregroundStyle(Theme.label3)
-            Text(value).font(.system(size: 13.5, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.label1).textSelection(.enabled)
+        VStack(alignment: .leading, spacing: 2.5) {
+            Text(label).font(.system(size: 9.5, weight: .semibold)).tracking(0.8).foregroundStyle(Theme.label3)
+            Text(value).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.label1).textSelection(.enabled)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 12).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.05)))
-        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.black.opacity(0.45)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.7))
     }
 }
 
-/// Fit-style 2-column Saved Session card: fanned app icons, clean name & count,
-/// ONE prominent Restore button, and a quiet `•••` menu for secondary actions.
+/// Clean matte 2-column Saved Moment card with fanned app icons and crisp white Restore pill.
 struct SessionRow: View, Equatable {
     let session: WindowSession
     let selected: Bool
@@ -958,27 +924,27 @@ struct SessionRow: View, Equatable {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 11) {
             ZStack(alignment: .leading) {
                 ForEach(Array(session.bundleIDs.prefix(4).enumerated()), id: \.offset) { i, b in
                     if let icon = AppIcons.icon(bundleID: b) {
-                        Image(nsImage: icon).resizable().frame(width: 28, height: 28)
-                            .shadow(color: .black.opacity(0.55), radius: 4, x: 1, y: 1)
-                            .offset(x: CGFloat(i) * ((selected || hovering) ? 13 : 9))
+                        Image(nsImage: icon).resizable().frame(width: 26, height: 26)
+                            .shadow(color: .black.opacity(0.55), radius: 3, x: 1, y: 1)
+                            .offset(x: CGFloat(i) * ((selected || hovering) ? 12 : 8.5))
                             .zIndex(Double(10 - i))
                     }
                 }
             }
-            .frame(width: 66, height: 36, alignment: .leading)
+            .frame(width: 60, height: 34, alignment: .leading)
             .animation(Theme.Motion.select, value: selected || hovering)
 
-            VStack(alignment: .leading, spacing: 2.5) {
+            VStack(alignment: .leading, spacing: 2) {
                 Highlight.text(session.name, query: query)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Theme.label1)
                     .lineLimit(1)
                 Text("\(session.summary) · \(ClipRow.relative.localizedString(for: session.createdAt, relativeTo: Date()))")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(selected ? Theme.label2 : Theme.label3)
                     .lineLimit(1)
             }
@@ -989,12 +955,10 @@ struct SessionRow: View, Equatable {
                 HStack(spacing: 5) {
                     Button(action: onRestore) {
                         Text("Restore")
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 11).frame(height: 26)
-                            .background(Capsule().fill(Theme.accentGradient))
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75))
-                            .shadow(color: Theme.accent.opacity(0.45), radius: 8)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.primaryLabel)
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(Capsule().fill(Theme.primaryFill))
                     }
                     .buttonStyle(PressableStyle())
 
@@ -1006,11 +970,11 @@ struct SessionRow: View, Equatable {
                         Button("Delete Session", role: .destructive) { onDelete() }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(Theme.label2)
-                            .frame(width: 26, height: 26)
-                            .background(Circle().fill(Color.white.opacity(0.08)))
-                            .overlay(Circle().strokeBorder(Color.white.opacity(0.12), lineWidth: 0.75))
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Theme.surface3))
+                            .overlay(Circle().strokeBorder(Theme.hairlineHover, lineWidth: 0.6))
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
@@ -1019,72 +983,68 @@ struct SessionRow: View, Equatable {
                 .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)))
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 74)
+        .padding(.horizontal, 13)
+        .frame(height: 66)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                .fill(
-                    selected
-                        ? AnyShapeStyle(Theme.selectionGradient)
-                        : (hovering ? AnyShapeStyle(Theme.cardHoverGradient) : AnyShapeStyle(Color.white.opacity(0.042)))
-                )
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(selected ? Theme.surface2 : (hovering ? Theme.hoverFill : Theme.surface1))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .strokeBorder(
-                    selected ? Theme.selection : Color.white.opacity(hovering ? 0.22 : 0.085),
-                    lineWidth: selected ? 1.8 : 1
+                    selected ? Color.white.opacity(0.8) : (hovering ? Theme.hairlineHover : Theme.hairline),
+                    lineWidth: selected ? 1.25 : 0.7
                 )
         )
-        .shadow(color: selected ? Theme.selection.opacity(0.32) : .clear, radius: 12, y: 2)
         .animation(Theme.Motion.select, value: selected)
-        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hovering = h } }
     }
 }
 
-/// Space-bar preview of a session: every app with its windows, and the tabs per browser.
+/// Space-bar preview of a session: every app with its windows and browser tabs.
 struct SessionPreview: View {
     let session: WindowSession
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 ForEach(session.bundleIDs, id: \.self) { b in
                     let wins = session.windows.filter { $0.bundleID == b }
                     let tabs = session.browserWindows.filter { $0.bundleID == b }.flatMap(\.tabs)
-                    HStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: 11) {
                         if let icon = AppIcons.icon(bundleID: b) {
-                            Image(nsImage: icon).resizable().frame(width: 30, height: 30)
+                            Image(nsImage: icon).resizable().frame(width: 28, height: 28)
                         }
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 3.5) {
                             HStack(spacing: 6) {
                                 Text(wins.first?.appName ?? b)
-                                    .font(.system(size: 14, weight: .semibold))
+                                    .font(.system(size: 13.5, weight: .semibold))
                                     .foregroundStyle(Theme.label1)
                                 let count = tabs.isEmpty ? wins.count : tabs.count
                                 Text(tabs.isEmpty ? "\(count) win" : "\(count) tabs")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                                    .foregroundStyle(Theme.accentTop)
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Theme.label2)
                                     .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(Capsule().fill(Theme.accent.opacity(0.18)))
+                                    .background(Capsule().fill(Theme.surface2))
                             }
                             ForEach(Array((tabs.isEmpty ? wins.map(\.title) : tabs.map(\.title)).prefix(6).enumerated()), id: \.offset) { _, t in
                                 Text(t.isEmpty ? "Untitled" : t)
-                                    .font(.system(size: 12))
+                                    .font(.system(size: 11.5))
                                     .foregroundStyle(Theme.label2)
                                     .lineLimit(1)
                             }
                             let total = tabs.isEmpty ? wins.count : tabs.count
                             if total > 6 {
-                                Text("+ \(total - 6) more").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.label3)
+                                Text("+ \(total - 6) more").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.label3)
                             }
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(11)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.045)))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.black.opacity(0.35)))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.65))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

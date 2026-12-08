@@ -61,48 +61,48 @@ final class GrabSelectionView: NSView {
     private var locked = false
     private(set) var selectionRect: CGRect = .zero
 
-    private static let accent = NSColor(hex: 0x7C6CFF)
-    private static let accentTop = NSColor(hex: 0xB6AAFF)
-    private static let success = NSColor(hex: 0x34C759)
+    private static let accent = NSColor.white
+    private static let accentTop = NSColor.white.withAlphaComponent(0.92)
+    private static let success = NSColor(hex: 0x30D158)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         guard let root = layer else { return }
 
-        dim.fillColor = NSColor(hex: 0x05040A, alpha: 0.42).cgColor
+        dim.fillColor = NSColor.black.withAlphaComponent(0.38).cgColor
         dim.fillRule = .evenOdd
         root.addSublayer(dim)
 
         glow.fillColor = nil
-        glow.strokeColor = Self.accent.cgColor
-        glow.lineWidth = 2.2
-        glow.shadowColor = Self.accent.cgColor
-        glow.shadowRadius = 16
-        glow.shadowOpacity = 0.95
+        glow.strokeColor = NSColor.white.withAlphaComponent(0.82).cgColor
+        glow.lineWidth = 1.25
+        glow.shadowColor = NSColor.black.cgColor
+        glow.shadowRadius = 6
+        glow.shadowOpacity = 0.55
         glow.shadowOffset = .zero
         root.addSublayer(glow)
 
         ants.fillColor = nil
-        ants.strokeColor = NSColor.white.withAlphaComponent(0.92).cgColor
-        ants.lineWidth = 1
-        ants.lineDashPattern = [6, 5]
+        ants.strokeColor = NSColor.white.withAlphaComponent(0.65).cgColor
+        ants.lineWidth = 0.75
+        ants.lineDashPattern = [5, 4]
         root.addSublayer(ants)
         let march = CABasicAnimation(keyPath: "lineDashPhase")
         march.fromValue = 0
-        march.toValue = -11
+        march.toValue = -9
         march.duration = 0.55
         march.repeatCount = .infinity
         ants.add(march, forKey: "march")
 
         corners.fillColor = nil
         corners.strokeColor = NSColor.white.cgColor
-        corners.lineWidth = 3.5
+        corners.lineWidth = 2.75
         corners.lineCap = .round
         corners.lineJoin = .round
-        corners.shadowColor = Self.accent.cgColor
-        corners.shadowRadius = 6
-        corners.shadowOpacity = 0.7
+        corners.shadowColor = NSColor.black.cgColor
+        corners.shadowRadius = 4
+        corners.shadowOpacity = 0.65
         corners.shadowOffset = .zero
         root.addSublayer(corners)
 
@@ -110,39 +110,39 @@ final class GrabSelectionView: NSView {
         scanClip.cornerRadius = 8
         scanClip.opacity = 0
         scanBand.colors = [
-            Self.accent.withAlphaComponent(0).cgColor,
-            Self.accent.withAlphaComponent(0.28).cgColor,
-            Self.accentTop.withAlphaComponent(0.55).cgColor,
-            Self.accent.withAlphaComponent(0).cgColor
+            NSColor.white.withAlphaComponent(0).cgColor,
+            NSColor.white.withAlphaComponent(0.14).cgColor,
+            NSColor.white.withAlphaComponent(0.32).cgColor,
+            NSColor.white.withAlphaComponent(0).cgColor
         ]
         scanBand.locations = [0, 0.45, 0.85, 1]
         scanBand.startPoint = CGPoint(x: 0.5, y: 0)
         scanBand.endPoint = CGPoint(x: 0.5, y: 1)
         scanLaser.backgroundColor = NSColor.white.withAlphaComponent(0.92).cgColor
-        scanLaser.shadowColor = Self.accentTop.cgColor
-        scanLaser.shadowRadius = 8
-        scanLaser.shadowOpacity = 1
+        scanLaser.shadowColor = NSColor.white.cgColor
+        scanLaser.shadowRadius = 4
+        scanLaser.shadowOpacity = 0.75
         scanLaser.shadowOffset = .zero
         scanBand.addSublayer(scanLaser)
         scanClip.addSublayer(scanBand)
         root.addSublayer(scanClip)
 
-        flash.fillColor = Self.success.withAlphaComponent(0.24).cgColor
+        flash.fillColor = Self.success.withAlphaComponent(0.20).cgColor
         flash.strokeColor = Self.success.cgColor
-        flash.lineWidth = 2.5
+        flash.lineWidth = 2
         flash.opacity = 0
         root.addSublayer(flash)
 
         guides.fillColor = nil
-        guides.strokeColor = Self.accentTop.withAlphaComponent(0.26).cgColor
-        guides.lineWidth = 1
+        guides.strokeColor = NSColor.white.withAlphaComponent(0.22).cgColor
+        guides.lineWidth = 0.75
         guides.lineDashPattern = [3, 4]
         root.addSublayer(guides)
 
-        reticle.fillColor = Self.accentTop.withAlphaComponent(0.9).cgColor
-        reticle.shadowColor = Self.accent.cgColor
-        reticle.shadowRadius = 6
-        reticle.shadowOpacity = 0.9
+        reticle.fillColor = NSColor.white.withAlphaComponent(0.92).cgColor
+        reticle.shadowColor = NSColor.black.cgColor
+        reticle.shadowRadius = 3
+        reticle.shadowOpacity = 0.65
         reticle.shadowOffset = .zero
         root.addSublayer(reticle)
 
@@ -398,26 +398,26 @@ final class GrabSelectionView: NSView {
     }
 }
 
-/// Obsidian glass pill used for the top hint and the live pixel readout.
+/// Matte hardware pill used for the top hint and live pixel dimensions.
 private final class Pill: NSView {
     private let stack = NSStackView()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        layer?.backgroundColor = NSColor(hex: 0x0B0915, alpha: 0.90).cgColor
-        layer?.cornerRadius = 16
+        layer?.backgroundColor = NSColor.black.withAlphaComponent(0.92).cgColor
+        layer?.cornerRadius = 15
         layer?.cornerCurve = .continuous
-        layer?.borderWidth = 1
-        layer?.borderColor = NSColor(hex: 0xB6AAFF, alpha: 0.24).cgColor
+        layer?.borderWidth = 0.75
+        layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
         layer?.shadowColor = NSColor.black.cgColor
         layer?.shadowOpacity = 0.65
-        layer?.shadowRadius = 18
+        layer?.shadowRadius = 16
         layer?.shadowOffset = CGSize(width: 0, height: -6)
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 8, left: 15, bottom: 8, right: 15)
+        stack.edgeInsets = NSEdgeInsets(top: 7, left: 14, bottom: 7, right: 14)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
@@ -434,8 +434,8 @@ private final class Pill: NSView {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if let symbol, let img = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
             let iv = NSImageView(image: img)
-            iv.contentTintColor = NSColor(hex: 0xB6AAFF)
-            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            iv.contentTintColor = NSColor.white.withAlphaComponent(0.9)
+            iv.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .semibold)
             stack.addArrangedSubview(iv)
         }
         if !text.isEmpty {
