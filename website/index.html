@@ -56,12 +56,16 @@ nav{position:fixed;inset:0 0 auto;z-index:50;height:56px;display:flex;align-item
 #css3d,#gl,#flat{position:absolute;inset:0;width:100%;height:100%}
 #css3d,#flat{z-index:1}#gl{z-index:2;pointer-events:none}
 #flat{overflow:hidden;pointer-events:none}#zw{position:absolute;left:0;top:0}
-.heroTxt{position:absolute;left:0;right:0;top:88px;text-align:center;z-index:5;pointer-events:none;opacity:0}
-.heroTxt h1{font-size:clamp(64px,min(11vw,14vh),156px);line-height:.9;font-weight:750;letter-spacing:-.06em}
+.heroTxt{position:absolute;left:0;right:0;top:72px;text-align:center;z-index:5;pointer-events:none;opacity:0}
+.heroTxt h1{font-size:clamp(58px,min(10vw,13vh),144px);line-height:.9;font-weight:750;letter-spacing:-.06em}
 .heroTxt h1 .dot{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.heroTxt p{margin-top:14px;font-size:clamp(17px,1.8vw,22px);color:var(--fg2);font-weight:500;letter-spacing:-.015em}
+.heroTxt p{margin-top:12px;font-size:clamp(16px,1.75vw,21px);color:var(--fg2);font-weight:500;letter-spacing:-.015em}
 .heroTxt p b{color:#fff;font-weight:600}
-.heroPill{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:6px 14px;border-radius:99px;font-size:12px;font-weight:600;color:var(--fg2);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);letter-spacing:.01em}
+.heroActs{display:inline-flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;flex-wrap:wrap}
+.heroActs .btn{height:42px;padding:0 20px;font-size:14.5px;box-shadow:0 12px 32px rgba(255,255,255,.14)}
+.heroActs .btn.ghost{background:rgba(124,108,255,.16);color:#fff;border:1px solid rgba(168,156,255,.38);box-shadow:0 12px 32px rgba(124,108,255,.22);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.heroActs .btn.ghost:hover{background:rgba(124,108,255,.26);border-color:rgba(195,184,255,.65)}
+.heroPill{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:5px 13px;border-radius:99px;font-size:11.5px;font-weight:600;color:var(--fg3);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);letter-spacing:.01em}
 .heroPill i{width:6px;height:6px;border-radius:50%;background:#30d158;box-shadow:0 0 8px rgba(48,209,88,.8)}
 .hint{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);font-size:13px;color:var(--fg2);display:flex;align-items:center;gap:8px;z-index:6;opacity:0;padding:8px 14px;border-radius:99px;background:rgba(0,0,0,.55);border:1px solid var(--line)}
 .hint i{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px);animation:bob 1.6s ease-in-out infinite}
@@ -584,17 +588,112 @@ section{padding:120px 0;position:relative}
 .trust h5{font-size:17px;font-weight:650}.trust p{margin-top:6px;color:var(--fg2);font-size:15px;line-height:1.5}
 .again{text-align:center;margin-top:70px}
 .again .btn{height:48px;padding:0 26px;font-size:15px}
+/* ================= live interactive MacBook Notch Playground ================= */
+#playground{padding:110px 0 80px;position:relative;scroll-margin-top:40px}
+#playground::before{content:'';position:absolute;left:50%;top:40px;width:1100px;height:640px;transform:translateX(-50%);background:radial-gradient(ellipse at center,rgba(124,108,255,.18),rgba(255,122,200,.04) 48%,transparent 72%);pointer-events:none}
+.pg-modes{display:flex;justify-content:center;gap:8px;margin-top:34px;flex-wrap:wrap}
+.pg-tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:99px;border:1px solid rgba(255,255,255,.11);background:rgba(255,255,255,.04);color:var(--fg2);font:600 13.5px/1 inherit;cursor:pointer;transition:all .24s var(--ease)}
+.pg-tab:hover{color:#fff;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22)}
+.pg-tab.on{color:#fff;background:linear-gradient(135deg,rgba(124,108,255,.32),rgba(124,108,255,.14));border-color:#8b7dff;box-shadow:0 0 0 1px rgba(139,125,255,.35),0 10px 28px rgba(124,108,255,.28)}
+.pg-tab kbd{font-size:11px;min-width:auto;height:20px;padding:0 6px}
+.pg-tab:focus:not(:focus-visible),.pg-cta:focus:not(:focus-visible),.pg-pill:focus:not(:focus-visible){outline:none}
+.pg-bezel{margin:26px auto 0;max-width:980px;padding:10px;border-radius:26px;background:linear-gradient(180deg,#2a2b31,#141418);box-shadow:0 0 0 1px rgba(255,255,255,.16),0 42px 110px rgba(0,0,0,.85),0 14px 60px rgba(124,108,255,.22);position:relative}
+.pg-screen{position:relative;height:520px;border-radius:17px;overflow:hidden;background:#0a0914;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pg-wall{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.72) saturate(1.1);pointer-events:none}
+.pg-mb{position:absolute;left:0;right:0;top:0;height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:12px;font-weight:600;color:rgba(255,255,255,.88);background:rgba(10,8,20,.52);backdrop-filter:blur(10px);z-index:12}
+.pg-mb-l{display:flex;align-items:center;gap:14px}.pg-mb-l span{font-weight:450;opacity:.72}
+.pg-mb-r{display:flex;align-items:center;gap:10px;font-size:11.5px;opacity:.85}
+/* interactive morphing notch */
+.pg-notch{position:absolute;left:50%;top:0;transform:translateX(-50%);width:154px;height:28px;background:#000;border-radius:0 0 13px 13px;z-index:25;box-shadow:0 0 0 1px rgba(255,255,255,.08);transition:width .52s cubic-bezier(.22,1.15,.36,1),height .52s cubic-bezier(.22,1.15,.36,1),border-radius .45s var(--ease),box-shadow .4s,opacity .35s;overflow:hidden}
+.pg-notch.gulp{width:196px;height:38px;box-shadow:0 0 0 1px rgba(168,156,255,.55),0 14px 40px rgba(124,108,255,.55)}
+.pg-notch.toast{width:430px;height:74px;border-radius:0 0 22px 22px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.8),0 10px 36px rgba(48,209,88,.22)}
+.pg-notch.open{width:640px;height:258px;border-radius:0 0 26px 26px;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 34px 80px rgba(0,0,0,.88),0 14px 48px rgba(124,108,255,.32)}
+.pg-notch.ghosted{opacity:0!important;pointer-events:none}
+.pg-notch-in{position:absolute;inset:0;padding:34px 18px 14px;opacity:0;transition:opacity .28s var(--ease);display:flex;flex-direction:column;justify-content:center}
+.pg-notch.toast .pg-notch-in,.pg-notch.open .pg-notch-in{opacity:1}
+.pg-cam{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2d3758,#090a10 70%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);z-index:30}
+/* simulated desktop windows (Mode 1: Save & Clear) */
+.pg-scene{position:absolute;inset:28px 0 0;opacity:0;pointer-events:none;transition:opacity .32s var(--ease)}
+.pg-scene.on{opacity:1;pointer-events:auto}
+.pg-w{position:absolute;border-radius:12px;overflow:hidden;background:#191920;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 20px 50px rgba(0,0,0,.6);transition:transform .72s cubic-bezier(.34,.04,.16,1),opacity .58s var(--ease),filter .5s}
+.pg-w .bar{height:28px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:6px;padding:0 10px;font-size:11px;font-weight:600;color:rgba(255,255,255,.72)}
+.pg-w .dots{display:flex;gap:5px;margin-right:4px}.pg-w .dots i{width:8px;height:8px;border-radius:50%;background:#ff5f57}.pg-w .dots i:nth-child(2){background:#febc2e}.pg-w .dots i:nth-child(3){background:#28c840}
+.pg-w .bd{padding:12px;font-size:11.5px;line-height:1.55;color:rgba(255,255,255,.7)}
+.pg-w.sucked{transform:translate(var(--sx),var(--sy)) scale(.05) rotate(var(--sr))!important;opacity:0!important;filter:blur(4px)}
+.pg-w.restoring{transition:transform .68s cubic-bezier(.16,1.12,.3,1),opacity .45s var(--ease),filter .4s}
+.pg-action-dock{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:10px;padding:7px;border-radius:99px;background:rgba(8,8,14,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 40px rgba(0,0,0,.65)}
+.pg-cta{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:99px;border:0;cursor:pointer;background:linear-gradient(135deg,#8b7dff,#6a56f7);color:#fff;font:650 13.5px/1 inherit;box-shadow:0 6px 20px rgba(124,108,255,.45);transition:transform .18s var(--ease),filter .18s;white-space:nowrap}
+.pg-cta:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.pg-cta.sec{background:rgba(255,255,255,.09);box-shadow:none;border:1px solid rgba(255,255,255,.14)}
+.pg-cta.green{background:linear-gradient(135deg,#34c759,#22a845);box-shadow:0 6px 20px rgba(48,209,88,.4)}
+.pg-hint-lbl{font-size:12px;color:var(--fg2);padding:0 8px 0 4px;white-space:nowrap}
+/* Discord modal inside Mode 2 (Fit) */
+.pg-disc{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:min(440px,calc(100% - 36px));border-radius:16px;background:linear-gradient(180deg,#181928,#11121c);border:1px solid rgba(255,255,255,.11);padding:20px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.7);transition:all .4s var(--ease)}
+.pg-disc.solved{border-color:rgba(48,209,88,.45);background:linear-gradient(180deg,#102219,#0d1712)}
+.pg-disc h5{font-size:17px;font-weight:750;color:#fff;margin-top:8px}
+.pg-disc p{font-size:12.5px;color:var(--fg2);margin-top:5px;line-height:1.45}
+.pg-disc .nitro{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:700;background:rgba(255,69,58,.15);color:#ff847c;border:1px solid rgba(255,69,58,.3)}
+.pg-disc.solved .nitro{background:rgba(48,209,88,.16);color:#7cf29c;border-color:rgba(48,209,88,.35)}
+/* Slack draft inside Mode 3 (Ask) */
+.pg-slack{position:absolute;left:50%;bottom:82px;transform:translateX(-50%);width:min(620px,calc(100% - 36px));border-radius:14px;background:#1a1d21;border:1px solid rgba(255,255,255,.11);overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.72)}
+.pg-slack .sh{height:34px;background:#14161a;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:12px;font-weight:700;color:#fff}
+.pg-slack .sb{padding:14px 16px}
+.pg-slack .msg{font-size:12.5px;color:rgba(255,255,255,.62);margin-bottom:10px}
+.pg-slack .draft{padding:11px 13px;border-radius:10px;background:#22252a;border:1px solid rgba(255,255,255,.1);font-size:13px;line-height:1.48;color:#fff;transition:all .35s var(--ease)}
+.pg-slack .draft mark{background:rgba(124,108,255,.35);color:#fff;border-radius:4px;padding:1px 4px}
+.pg-slack .draft.replaced{border-color:#30d158;background:rgba(48,209,88,.12);box-shadow:0 0 24px rgba(48,209,88,.2)}
+/* Mode 4 (Zoom privacy) */
+.pg-zoom-bar{position:absolute;left:50%;top:42px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:rgba(48,209,88,.18);border:1px solid rgba(48,209,88,.45);color:#9df5b4;font-size:12px;font-weight:700;z-index:18;opacity:0;transition:opacity .3s}
+.pg-zoom-bar.on{opacity:1}
+.pg-zoom-bar i{width:7px;height:7px;border-radius:50%;background:#30d158;box-shadow:0 0 8px #30d158}
+.pg-zoom-win{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);width:min(600px,calc(100% - 36px));border-radius:14px;background:#16171f;border:1px solid rgba(255,255,255,.1);padding:16px 18px;box-shadow:0 22px 54px rgba(0,0,0,.65)}
+.pg-zoom-win h6{font-size:14px;font-weight:700;color:#fff;display:flex;align-items:center;justify-content:space-between}
+.pg-zoom-win p{font-size:12.5px;color:var(--fg2);margin-top:6px;line-height:1.5}
+/* Notch internal layouts */
+.pg-toast-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pg-toast-l{display:flex;align-items:center;gap:10px;text-align:left}
+.pg-toast-ic{width:28px;height:28px;border-radius:8px;background:rgba(48,209,88,.18);color:#4ce075;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.pg-toast-l b{display:block;font-size:13px;font-weight:700;color:#fff}
+.pg-toast-l small{display:block;font-size:11px;color:var(--fg2);margin-top:1px}
+.pg-pill{height:28px;padding:0 12px;border-radius:99px;border:0;cursor:pointer;background:linear-gradient(135deg,#8b7dff,#6a56f7);color:#fff;font:650 11.5px/1 inherit;white-space:nowrap}
+.pg-panel-fit{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center;height:100%}
+.pg-panel-ask{display:flex;flex-direction:column;gap:9px;height:100%;justify-content:space-between;text-align:left}
+/* ================= Replaces 5 Paid Apps section ================= */
+#replaces{padding:84px 0 40px;position:relative}
+.rep-grid{display:grid;grid-template-columns:1.25fr .95fr;gap:18px;margin-top:44px;align-items:stretch}
+.rep-list{border-radius:24px;padding:10px 22px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.rep-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.rep-row:last-child{border-bottom:0}
+.rep-row b{display:block;font-size:15px;font-weight:650;color:#fff}
+.rep-row small{display:block;font-size:12.5px;color:var(--fg3);margin-top:2px}
+.rep-price{font-family:var(--mono);font-size:13.5px;font-weight:600;color:#ff847c;text-decoration:line-through;opacity:.85;white-space:nowrap}
+.rep-card{border-radius:24px;padding:28px;background:radial-gradient(130% 100% at 50% 0%,rgba(124,108,255,.26),rgba(18,16,32,.92) 72%);border:1px solid rgba(168,156,255,.35);display:flex;flex-direction:column;justify-content:space-between;text-align:left;box-shadow:0 24px 64px rgba(124,108,255,.16)}
+.rep-card .old{font-size:13px;font-weight:600;color:var(--fg2)}
+.rep-card .old s{color:#ff847c;font-family:var(--mono)}
+.rep-card h3{font-size:clamp(28px,3.2vw,38px);font-weight:750;letter-spacing:-.04em;line-height:1.08;margin-top:10px;color:#fff}
+.rep-card p{font-size:14.5px;line-height:1.55;color:var(--fg2);margin-top:12px}
+.rep-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+.rep-tags span{font-size:11.5px;font-weight:650;color:#d6ceff;padding:5px 10px;border-radius:99px;background:rgba(124,108,255,.18);border:1px solid rgba(168,156,255,.28)}
+.rep-card .btn{margin-top:24px;height:44px;width:100%;font-size:14.5px}
 footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--fg3);font-size:13px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-@media (max-width:900px){.flagship{grid-template-columns:1fr}.bento{grid-template-columns:1fr 1fr}.bento .bc,.bento .bc.w3{grid-column:auto}.launch{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.flagship,.rep-grid{grid-template-columns:1fr}.bento{grid-template-columns:1fr 1fr}.bento .bc,.bento .bc.w3{grid-column:auto}.launch{grid-template-columns:1fr 1fr}.pg-notch.open{width:calc(100% - 24px)}}
 @media (max-width:760px){
   .navlinks{display:none}
   .cta{font-size:11px;letter-spacing:.1em}
   .tabs{gap:14px;top:58px}.tabs button{font-size:10px;letter-spacing:.1em}.tabs button span{display:none}
-  .heroTxt{top:84px}
+  .heroTxt{top:68px}
+  .heroActs{margin-top:14px;gap:8px}.heroActs .btn{height:38px;padding:0 16px;font-size:13.5px}
   .heroPill{font-size:11px;padding:5px 11px}
   .st:not(.on){padding:0 4px}.st:not(.on) span{display:none}
   .steps .hk{padding:0 4px}
+  .pg-screen{height:540px}
+  .pg-mb{padding:0 10px}.pg-mb-l span{display:none}.pg-mb-r{gap:6px;font-size:11px}
+  .pg-notch.toast{width:calc(100% - 20px)}
+  .pg-notch.open{width:calc(100% - 16px);height:326px}
+  .pg-panel-fit{grid-template-columns:1fr;gap:8px}
+  .pg-w.hide-m{display:none}
+  .pg-hint-lbl{display:none}
   .fit-stage{grid-template-columns:1fr;gap:10px}
   .flagship .demo{height:auto;min-height:270px}
   .bento,.trust,.launch{grid-template-columns:1fr}
@@ -614,7 +713,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <nav>
   <a class="brand" href="#"><img src="assets/logo.svg" alt="">Hold</a>
   <div class="navlinks">
+    <a href="#playground">Try Live</a>
     <a href="#features">Features</a>
+    <a href="#replaces">Why Hold</a>
     <a href="#next">Roadmap</a>
     <a href="#privacy">Privacy</a>
   </div>
@@ -626,7 +727,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
  <div class="stage" id="stage">
   <div id="flat"><div id="zw"></div></div>
   <canvas id="gl"></canvas>
-  <div class="heroTxt" id="heroTxt"><h1>Hold<span class="dot">.</span></h1><p>Your MacBook's notch, <b>finally useful.</b></p><div class="heroPill"><i></i>Native Swift · macOS 14+ · Invisible on screen share</div></div>
+  <div class="heroTxt" id="heroTxt">
+    <h1>Hold<span class="dot">.</span></h1>
+    <p>Your MacBook's notch, <b>finally useful.</b></p>
+    <div class="heroActs">
+      <a class="btn" href="#join">Join the waitlist →</a>
+      <a class="btn ghost" href="#playground">Try live notch ↓</a>
+    </div>
+    <div><span class="heroPill"><i></i>Native Swift · macOS 14+ · Replaces 5 paid Mac apps</span></div>
+  </div>
   <div class="outTxt" id="outTxt"><h2>Be first to <span class="grad">Hold.</span></h2><a class="btn" href="#join">Join the waitlist</a></div>
   <div class="hint" id="hint">Scroll to see it work <i></i></div>
   <div class="vig" id="vig"></div>
@@ -842,6 +951,137 @@ Build complete! <span class="d">(38.21s)</span>
 </div>
 </div>
 
+<section id="playground">
+  <div class="wrap">
+    <span class="eb rv">LIVE IN YOUR BROWSER</span>
+    <h2 class="h2 rv">Touch the notch <span class="grad">yourself.</span></h2>
+    <p class="sub rv">Don't just read about it. Trigger real Hold workflows right inside this MacBook — zero download required.</p>
+
+    <div class="pg-modes rv" id="pgModes">
+      <button type="button" class="pg-tab on" data-mode="clear">Save &amp; Clear <kbd>⌘⇧S</kbd></button>
+      <button type="button" class="pg-tab" data-mode="fit">Fit for Discord <kbd>⌘4</kbd></button>
+      <button type="button" class="pg-tab" data-mode="ask">Ask Your Screen <kbd>⌥⌘A</kbd></button>
+      <button type="button" class="pg-tab" data-mode="zoom">Zoom Privacy</button>
+    </div>
+
+    <div class="pg-bezel rv">
+      <div class="pg-screen" id="pgScreen">
+        <img class="pg-wall" src="assets/wall.jpg" alt="">
+        <div class="pg-mb">
+          <div class="pg-mb-l"><svg width="11" height="13" viewBox="0 0 100 118" fill="currentColor" aria-hidden="true" style="opacity:.92"><path d="M50 32C56 32 64 26 73 26C80 26 87 30 92 38C84 43 78 50 78 60C78 70 85 77 95 81C91 93 81 111 68 111C61 111 58 107 50 107C42 107 39 111 32 111C18 111 5 87 5 62C5 40 18 26 30 26C38 26 45 32 50 32Z"/><path d="M51 25C51 15 58 5 69 3C70 14 62 24 51 25Z"/></svg><b id="pgApp">Safari</b><span>File</span><span>Edit</span><span>View</span><span>Window</span></div>
+          <div class="pg-mb-r"><span>100%</span><span>9:41</span></div>
+        </div>
+
+        <div class="pg-zoom-bar" id="pgZoomBar"><i></i>Zoom Screen Share View · Hold is 100% invisible to callers</div>
+
+        <!-- The living MacBook Notch -->
+        <div class="pg-notch" id="pgNotch">
+          <span class="pg-cam"></span>
+          <div class="pg-notch-in" id="pgNotchIn"></div>
+        </div>
+
+        <!-- MODE 1: Save & Clear (Windows curve & suck straight into the notch!) -->
+        <div class="pg-scene on" id="pgClear">
+          <div class="pg-w" style="left:4%;top:22px;width:44%;height:190px;--sx:48%;--sy:-135px;--sr:-9deg" data-delay="0">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span>Safari — Launch Roadmap</div>
+            <div class="bd"><b style="color:#fff">Q4 Launch Checklist</b><br>• Signed &amp; notarized DMG installer<br>• Founding access for first 15 waitlist spots<br>• 12 open research tabs saved automatically</div>
+          </div>
+          <div class="pg-w" style="right:4%;top:28px;width:43%;height:186px;--sx:-48%;--sy:-140px;--sr:8deg" data-delay="65">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span>Xcode — NotchController.swift</div>
+            <div class="bd" style="font-family:var(--mono);font-size:10.5px;color:#b8b3ff"><span style="color:#ff7ab2">func</span> saveAndClear() {<br>&nbsp;&nbsp;SuckIntoNotch.play(windows)<br>&nbsp;&nbsp;sessions.saveCurrent()<br>}</div>
+          </div>
+          <div class="pg-w hide-m" style="left:8%;top:228px;width:40%;height:165px;--sx:42%;--sy:-310px;--sr:-12deg" data-delay="125">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span>Slack — #design-critique</div>
+            <div class="bd"><b style="color:#fff">Maya:</b> Joining Zoom in 30 seconds — can you share your screen?<br><span style="color:#7c6cff">14 unread messages</span></div>
+          </div>
+          <div class="pg-w hide-m" style="right:8%;top:232px;width:40%;height:160px;--sx:-42%;--sy:-315px;--sr:11deg" data-delay="180">
+            <div class="bar"><span class="dots"><i></i><i></i><i></i></span>Notes — Investor Update</div>
+            <div class="bd"><b style="color:#ffd60a">Private notes</b><br>• Waitlist conversion rate: 34%<br>• Zero subscriptions, native Swift</div>
+          </div>
+          <div class="pg-action-dock">
+            <button type="button" class="pg-cta" id="pgClearBtn">↑ Save &amp; Clear Desktop <kbd>⌘⇧S</kbd></button>
+            <span class="pg-hint-lbl" id="pgClearHint">Click to suck all 4 windows into the notch</span>
+          </div>
+        </div>
+
+        <!-- MODE 2: Fit for Discord (Real Discord size limit → Drop into Hold Fit → Solved!) -->
+        <div class="pg-scene" id="pgFit">
+          <div class="pg-disc" id="pgDisc">
+            <div style="font-size:24px" id="pgDiscIcon">🚫</div>
+            <h5 id="pgDiscTitle">Uh oh, this file exceeds the size limit.</h5>
+            <p id="pgDiscSub"><b>demo-4k.mov (48.2 MB)</b> — The max file size is 10 MB. Upgrade to Discord Nitro to upload larger files.</p>
+            <span class="nitro" id="pgDiscBadge">48.2 MB &gt; 10 MB Discord limit</span>
+          </div>
+          <div class="pg-action-dock">
+            <button type="button" class="pg-cta" id="pgFitOpenBtn">Drop into Hold Fit →</button>
+            <button type="button" class="pg-cta sec" id="pgFitResetBtn" style="display:none">Reset</button>
+            <span class="pg-hint-lbl" id="pgFitHint">100% on-device · zero web uploaders</span>
+          </div>
+        </div>
+
+        <!-- MODE 3: Ask Your Screen (Highlight messy Slack draft → ⌥⌘A → Live stream → Replace ⌘↩) -->
+        <div class="pg-scene" id="pgAsk">
+          <div class="pg-slack">
+            <div class="sh"><span># product-launch</span><span style="font-size:11px;color:var(--fg3);font-weight:500">Slack</span></div>
+            <div class="sb">
+              <div class="msg"><b>Alex:</b> Hey, any update on when the v1.0 Mac build goes out?</div>
+              <div class="draft" id="pgSlackDraft"><mark>hey sorry for late reply idk if we can ship today maybe next week once apple approves??</mark></div>
+            </div>
+          </div>
+          <div class="pg-action-dock">
+            <button type="button" class="pg-cta" id="pgAskOpenBtn">✦ Press ⌥⌘A (Ask Hold)</button>
+            <button type="button" class="pg-cta sec" id="pgAskResetBtn" style="display:none">Reset draft</button>
+            <span class="pg-hint-lbl" id="pgAskHint">Reads highlighted text &amp; replaces in place</span>
+          </div>
+        </div>
+
+        <!-- MODE 4: Zoom Screen Share Invisibility -->
+        <div class="pg-scene" id="pgZoom">
+          <div class="pg-zoom-win">
+            <h6><span>Q4 Architecture Presentation.key</span><span style="font-size:11px;color:#4ce075">● Sharing screen</span></h6>
+            <p>You can keep Hold's Ask Your Screen, clipboard notes, and saved sessions wide open on your MacBook during a live call — macOS marks Hold's notch surface as non-capturable so Zoom, Google Meet, and Teams never see a single pixel of it.</p>
+          </div>
+          <div class="pg-action-dock">
+            <button type="button" class="pg-cta" id="pgZoomToggle">Switch to Zoom Viewer POV</button>
+            <span class="pg-hint-lbl" id="pgZoomHint">Currently: Your MacBook POV (Hold visible)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="replaces">
+  <div class="wrap">
+    <span class="eb rv">WHY HOLD</span>
+    <h2 class="h2 rv">Five paid Mac apps.<br><span class="grad">One notch.</span></h2>
+    <p class="sub rv">Stop cluttering your menu bar — and stop paying monthly subscriptions for utilities that belong built into your Mac.</p>
+    <div class="rep-grid">
+      <div class="rep-list rv">
+        <div class="rep-row"><div><b>Discord Nitro / Online File Compressors</b><small>Replaced by <b>Fit</b> — 27 app limits + custom MB, 100% on-device</small></div><span class="rep-price">$120/yr</span></div>
+        <div class="rep-row"><div><b>Floating Desktop Screen AI Apps</b><small>Replaced by <b>Ask Your Screen (⌥⌘A)</b> — Cloud or offline Ollama</small></div><span class="rep-price">$240/yr</span></div>
+        <div class="rep-row"><div><b>Clipboard History Subscription</b><small>Replaced by <b>Clipboard + Auto-Collect + Smart Actions</b></small></div><span class="rep-price">$30/yr</span></div>
+        <div class="rep-row"><div><b>Window &amp; Workspace Manager</b><small>Replaced by <b>Windows + Save &amp; Clear Moments (⌘⇧S)</b></small></div><span class="rep-price">$29</span></div>
+        <div class="rep-row"><div><b>Screen OCR + Drag-and-Drop Shelf</b><small>Replaced by <b>Grab OCR (⌥⌘G) + Notch Files Shelf</b></small></div><span class="rep-price">$24</span></div>
+      </div>
+      <div class="rep-card rv">
+        <div>
+          <div class="old">Instead of <s>$440+ / year</s> across 5 cluttered apps</div>
+          <h3>Everything in your notch. <span class="grad">Zero subscriptions.</span></h3>
+          <p>Native SwiftUI &amp; AppKit. Built specifically for macOS 14+ with zero Electron bloat, instant wake-up, and total privacy on screen shares.</p>
+          <div class="rep-tags">
+            <span>One-time license</span>
+            <span>Founding waitlist pricing</span>
+            <span>100% native Swift</span>
+            <span>Works offline</span>
+          </div>
+        </div>
+        <a class="btn" href="#join">Claim founding waitlist access →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="join">
   <div class="wrap final">
     <img src="assets/logo.svg" alt="Hold" class="rv">
@@ -1009,6 +1249,9 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
     target.querySelectorAll('.rv').forEach(el => { el.classList.add('in'); io.unobserve(el); });
     if (target.classList.contains('rv')) { target.classList.add('in'); io.unobserve(target); }
     target.scrollIntoView({ behavior: 'smooth' });
+    if (id === 'join') {
+      setTimeout(() => { const inp = target.querySelector('input[type=email]'); if (inp) inp.focus({ preventScroll: true }); }, 550);
+    }
   }
 }));
 
@@ -1079,6 +1322,291 @@ document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click
     if (askTouched || !card || !card.classList.contains('live')) return;
     selectAsk((askIdx + 1) % ASK_CASES.length);
   }, 4400);
+})();
+
+/* ---------- playable MacBook Notch Playground (#playground) ---------- */
+(() => {
+  const modes = [...document.querySelectorAll('#pgModes .pg-tab')];
+  const scenes = {
+    clear: document.getElementById('pgClear'),
+    fit: document.getElementById('pgFit'),
+    ask: document.getElementById('pgAsk'),
+    zoom: document.getElementById('pgZoom'),
+  };
+  const notch = document.getElementById('pgNotch');
+  const notchIn = document.getElementById('pgNotchIn');
+  const appLbl = document.getElementById('pgApp');
+  const zoomBar = document.getElementById('pgZoomBar');
+  if (!notch || !notchIn) return;
+
+  let curMode = 'clear';
+  let cleared = false;
+  let zoomHidden = false;
+  let streamTimer = null;
+
+  function resetNotch() {
+    clearInterval(streamTimer);
+    notch.className = 'pg-notch';
+    notchIn.innerHTML = '';
+    if (zoomBar) zoomBar.classList.remove('on');
+  }
+
+  function setMode(m) {
+    curMode = m;
+    modes.forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+    Object.entries(scenes).forEach(([k, el]) => el && el.classList.toggle('on', k === m));
+    resetNotch();
+    if (appLbl) appLbl.textContent = { clear: 'Safari', fit: 'Discord', ask: 'Slack', zoom: 'Keynote' }[m] || 'Safari';
+    if (m === 'clear') restoreWindows(true);
+    if (m === 'fit') resetFitScene();
+    if (m === 'ask') resetAskScene();
+    if (m === 'zoom') openZoomScene();
+  }
+  modes.forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  /* Mode 1: Save & Clear suction */
+  const clearWins = [...document.querySelectorAll('#pgClear .pg-w')];
+  const clearBtn = document.getElementById('pgClearBtn');
+  const clearHint = document.getElementById('pgClearHint');
+
+  function suckWindows() {
+    if (cleared) { restoreWindows(false); return; }
+    cleared = true;
+    clearWins.forEach(w => {
+      w.classList.remove('restoring');
+      setTimeout(() => w.classList.add('sucked'), Number(w.dataset.delay || 0));
+    });
+    setTimeout(() => notch.classList.add('gulp'), 420);
+    setTimeout(() => {
+      notch.classList.remove('gulp');
+      notch.classList.add('toast');
+      notchIn.innerHTML = `<div class="pg-toast-row"><div class="pg-toast-l"><span class="pg-toast-ic">✓</span><div><b>Saved. Desktop cleared.</b><small>4 windows · 18 tabs tucked into the notch</small></div></div><button type="button" class="pg-pill" id="pgToastRestore">Restore</button></div>`;
+      const rb = document.getElementById('pgToastRestore');
+      if (rb) rb.addEventListener('click', () => restoreWindows(false));
+    }, 680);
+    if (clearBtn) { clearBtn.className = 'pg-cta green'; clearBtn.innerHTML = '↺ Restore All 4 Windows'; }
+    if (clearHint) clearHint.textContent = 'Click Restore here or right inside the notch';
+  }
+
+  function restoreWindows(silent) {
+    cleared = false;
+    if (!silent) {
+      notch.classList.remove('toast');
+      notch.classList.add('gulp');
+      notchIn.innerHTML = '';
+      setTimeout(() => notch.classList.remove('gulp'), 320);
+    }
+    clearWins.forEach(w => {
+      w.classList.add('restoring');
+      setTimeout(() => w.classList.remove('sucked'), silent ? 0 : Number(w.dataset.delay || 0) * .6);
+    });
+    if (clearBtn) { clearBtn.className = 'pg-cta'; clearBtn.innerHTML = '↑ Save &amp; Clear Desktop <kbd>⌘⇧S</kbd>'; }
+    if (clearHint) clearHint.textContent = 'Click to suck all 4 windows into the notch';
+  }
+  if (clearBtn) clearBtn.addEventListener('click', suckWindows);
+
+  /* Mode 2: Fit for Discord */
+  const fitOpenBtn = document.getElementById('pgFitOpenBtn');
+  const fitResetBtn = document.getElementById('pgFitResetBtn');
+  const fitHint = document.getElementById('pgFitHint');
+  const discCard = document.getElementById('pgDisc');
+  const discIcon = document.getElementById('pgDiscIcon');
+  const discTitle = document.getElementById('pgDiscTitle');
+  const discSub = document.getElementById('pgDiscSub');
+  const discBadge = document.getElementById('pgDiscBadge');
+
+  function resetFitScene() {
+    if (discCard) discCard.classList.remove('solved');
+    if (discIcon) discIcon.textContent = '🚫';
+    if (discTitle) discTitle.textContent = 'Uh oh, this file exceeds the size limit.';
+    if (discSub) discSub.innerHTML = '<b>demo-4k.mov (48.2 MB)</b> — The max file size is 10 MB. Upgrade to Discord Nitro to upload larger files.';
+    if (discBadge) discBadge.textContent = '48.2 MB > 10 MB Discord limit';
+    if (fitOpenBtn) { fitOpenBtn.style.display = ''; fitOpenBtn.textContent = 'Drop into Hold Fit →'; }
+    if (fitResetBtn) fitResetBtn.style.display = 'none';
+    if (fitHint) fitHint.textContent = '100% on-device · zero web uploaders';
+  }
+
+  function openFitNotch() {
+    notch.className = 'pg-notch open';
+    notchIn.innerHTML = `
+      <div class="pg-panel-fit">
+        <div class="fit-hero" style="padding:10px">
+          <div class="fit-ring" style="width:92px;height:92px">
+            <svg viewBox="0 0 104 104"><circle class="trk" cx="52" cy="52" r="46"/><circle class="arc" id="pgFitArc" cx="52" cy="52" r="46" style="stroke:#7c6cff;stroke-dashoffset:240"/></svg>
+            <div class="fdoc-ic" style="width:30px;height:38px">MOV</div>
+          </div>
+          <div class="fit-size"><strong id="pgFitVal" style="color:#fff">48.2 MB</strong><s id="pgFitOld" style="display:none">48.2 MB</s></div>
+          <div class="fit-cap" id="pgFitSt" style="color:#c3b8ff">Pick an app limit →</div>
+        </div>
+        <div class="fit-apps" id="pgFitGrid">
+          <button type="button" class="fit-tile" data-app="Discord" data-mb="9.4" data-pct="-80%" data-dash="56"><span class="ic" style="--c:#5865F2">D</span><div><b>Discord</b><small>Under 10 MB</small></div></button>
+          <button type="button" class="fit-tile" data-app="Gmail" data-mb="23.6" data-pct="-51%" data-dash="138"><span class="ic" style="--c:#F1554C">G</span><div><b>Gmail</b><small>Under 25 MB</small></div></button>
+          <button type="button" class="fit-tile" data-app="X" data-mb="4.6" data-pct="-90%" data-dash="28"><span class="ic" style="--c:#2A2A32">𝕏</span><div><b>X</b><small>Under 5 MB</small></div></button>
+          <button type="button" class="fit-tile" data-app="WhatsApp" data-mb="14.1" data-pct="-71%" data-dash="82"><span class="ic" style="--c:#25D366">W</span><div><b>WhatsApp</b><small>HD · 100 MB</small></div></button>
+        </div>
+      </div>`;
+    if (fitOpenBtn) fitOpenBtn.style.display = 'none';
+    if (fitResetBtn) fitResetBtn.style.display = '';
+    if (fitHint) fitHint.textContent = 'Click Discord (or any app) inside the notch!';
+
+    const gridBtns = [...notchIn.querySelectorAll('#pgFitGrid .fit-tile')];
+    gridBtns.forEach(btn => btn.addEventListener('click', () => {
+      gridBtns.forEach(x => x.classList.toggle('on', x === btn));
+      const arc = document.getElementById('pgFitArc'), val = document.getElementById('pgFitVal'), old = document.getElementById('pgFitOld'), st = document.getElementById('pgFitSt');
+      const target = parseFloat(btn.dataset.mb), app = btn.dataset.app, pct = btn.dataset.pct;
+      if (st) { st.style.color = '#c3b8ff'; st.textContent = `Fitting for ${app}…`; }
+      if (arc) { arc.style.stroke = '#7c6cff'; arc.style.strokeDashoffset = '150'; }
+      let step = 0;
+      clearInterval(streamTimer);
+      streamTimer = setInterval(() => {
+        step++;
+        const cur = (48.2 + (target - 48.2) * Math.min(1, step / 10)).toFixed(1);
+        if (val) val.textContent = `${cur} MB`;
+        if (step >= 10) {
+          clearInterval(streamTimer);
+          if (val) val.style.color = '#4ce075';
+          if (old) old.style.display = '';
+          if (arc) { arc.style.stroke = '#30d158'; arc.style.strokeDashoffset = btn.dataset.dash; }
+          if (st) { st.style.color = '#7cf29c'; st.textContent = `✓ Fits ${app} · ${pct}`; }
+          if (discCard) discCard.classList.add('solved');
+          if (discIcon) discIcon.textContent = '✅';
+          if (discTitle) discTitle.textContent = `Sent to ${app} — no Nitro needed.`;
+          if (discSub) discSub.innerHTML = `<b>demo-4k (fit).mp4 (${target} MB)</b> compressed locally on your Mac and dragged straight out of Hold.`;
+          if (discBadge) discBadge.textContent = `✓ ${target} MB · Saved ${pct.replace('-', '')} on-device`;
+          setTimeout(() => {
+            if (curMode !== 'fit') return;
+            notch.className = 'pg-notch toast';
+            notchIn.innerHTML = `<div class="pg-toast-row"><div class="pg-toast-l"><span class="pg-toast-ic">✓</span><div><b>Fitted for ${app} · ${target} MB</b><small>Saved ${pct.replace('-', '')} on-device · Ready to attach</small></div></div><button type="button" class="pg-pill" id="pgFitAgain">Try another</button></div>`;
+            const ag = document.getElementById('pgFitAgain');
+            if (ag) ag.addEventListener('click', openFitNotch);
+          }, 950);
+        }
+      }, 48);
+    }));
+  }
+  if (fitOpenBtn) fitOpenBtn.addEventListener('click', openFitNotch);
+  if (fitResetBtn) fitResetBtn.addEventListener('click', () => { resetNotch(); resetFitScene(); });
+
+  /* Mode 3: Ask Your Screen + live Slack replace */
+  const askOpenBtn = document.getElementById('pgAskOpenBtn');
+  const askResetBtn = document.getElementById('pgAskResetBtn');
+  const askHint = document.getElementById('pgAskHint');
+  const slackDraft = document.getElementById('pgSlackDraft');
+  const RAW_DRAFT = '<mark>hey sorry for late reply idk if we can ship today maybe next week once apple approves??</mark>';
+  const REWRITES = {
+    clean: 'Quick update — v1.0 is polished and ready on our end. We’re waiting on Apple Developer notarization and will ship the signed installer the moment it clears.',
+    short: 'v1.0 is ready on our end — shipping the signed Mac build as soon as Apple notarization clears.',
+    bold: 'v1.0 is built, tested, and green. We’re holding public release for Apple notarization so every Mac opens it cleanly — founding spots drop right after.'
+  };
+
+  function resetAskScene() {
+    if (slackDraft) { slackDraft.classList.remove('replaced'); slackDraft.innerHTML = RAW_DRAFT; }
+    if (askOpenBtn) { askOpenBtn.style.display = ''; askOpenBtn.textContent = '✦ Press ⌥⌘A (Ask Hold)'; }
+    if (askResetBtn) askResetBtn.style.display = 'none';
+    if (askHint) askHint.textContent = 'Reads highlighted text & replaces in place';
+  }
+
+  function openAskNotch() {
+    notch.className = 'pg-notch open';
+    let chosenText = REWRITES.clean;
+    let isLocal = false;
+    notchIn.innerHTML = `
+      <div class="pg-panel-ask">
+        <div class="ask-top">
+          <span class="ask-ctx"><i></i>Slack · #product-launch (selected)</span>
+          <button type="button" class="ask-mode" id="pgAskEngine"><i></i><span>Hold Cloud</span></button>
+        </div>
+        <div class="ask-pills" id="pgAskPills">
+          <button type="button" class="ask-pill on" data-k="clean">Rewrite cleanly</button>
+          <button type="button" class="ask-pill" data-k="short">Make shorter</button>
+          <button type="button" class="ask-pill" data-k="bold">Sound confident</button>
+        </div>
+        <div class="ask-box" style="min-height:118px">
+          <div class="ask-a" id="pgAskStream" style="min-height:3.6em"></div>
+          <div class="ask-bar">
+            <button type="button" class="pg-pill" id="pgAskReplace">Replace in Slack <kbd>⌘↩</kbd></button>
+            <span class="ask-btn sec" style="margin-left:auto;border:0;background:none;color:var(--fg3)" id="pgAskNote">Zero API keys</span>
+          </div>
+        </div>
+      </div>`;
+    if (askOpenBtn) askOpenBtn.style.display = 'none';
+    if (askResetBtn) askResetBtn.style.display = '';
+    if (askHint) askHint.textContent = 'Click "Replace in Slack" inside the notch!';
+
+    const streamEl = document.getElementById('pgAskStream');
+    function runStream(txt) {
+      chosenText = txt;
+      clearInterval(streamTimer);
+      const words = txt.split(' ');
+      let i = 0;
+      if (streamEl) streamEl.textContent = '';
+      streamTimer = setInterval(() => {
+        i += 2;
+        if (streamEl) streamEl.textContent = words.slice(0, i).join(' ');
+        if (i >= words.length) clearInterval(streamTimer);
+      }, 36);
+    }
+    runStream(REWRITES.clean);
+
+    const pills = [...notchIn.querySelectorAll('#pgAskPills .ask-pill')];
+    pills.forEach(p => p.addEventListener('click', () => {
+      pills.forEach(x => x.classList.toggle('on', x === p));
+      runStream(REWRITES[p.dataset.k]);
+    }));
+
+    const eng = document.getElementById('pgAskEngine');
+    if (eng) eng.addEventListener('click', () => {
+      isLocal = !isLocal;
+      eng.classList.toggle('local', isLocal);
+      eng.querySelector('span').textContent = isLocal ? 'Local · Ollama' : 'Hold Cloud';
+      const note = document.getElementById('pgAskNote');
+      if (note) note.textContent = isLocal ? '100% offline' : 'Zero API keys';
+    });
+
+    const repBtn = document.getElementById('pgAskReplace');
+    if (repBtn) repBtn.addEventListener('click', () => {
+      clearInterval(streamTimer);
+      notch.className = 'pg-notch';
+      notchIn.innerHTML = '';
+      if (slackDraft) {
+        slackDraft.textContent = chosenText;
+        slackDraft.classList.add('replaced');
+      }
+      if (askHint) askHint.textContent = 'Replaced seamlessly in Slack without touching copy/paste!';
+    });
+  }
+  if (askOpenBtn) askOpenBtn.addEventListener('click', openAskNotch);
+  if (askResetBtn) askResetBtn.addEventListener('click', () => { resetNotch(); resetAskScene(); });
+
+  /* Mode 4: Zoom Screen Share Privacy */
+  const zoomToggle = document.getElementById('pgZoomToggle');
+  const zoomHint = document.getElementById('pgZoomHint');
+  function openZoomScene() {
+    zoomHidden = false;
+    notch.className = 'pg-notch open';
+    notchIn.innerHTML = `
+      <div class="pg-panel-ask">
+        <div class="ask-top">
+          <span class="ask-ctx"><i></i>Private Hold Overlay · Visible only to you</span>
+          <span class="ask-mode local" style="cursor:default"><i></i><span>Protected</span></span>
+        </div>
+        <div class="ask-box">
+          <div class="ask-q">✦ Key talking points for slide 4 (private)</div>
+          <div class="ask-a">• <b>Hold</b> replaces 5 paid Mac utilities in one native Swift app.<br>• Zero background recording — password managers always skipped.<br>• Invisible on Zoom, Google Meet, Slack Huddles, and Loom.</div>
+        </div>
+      </div>`;
+    if (zoomToggle) { zoomToggle.className = 'pg-cta'; zoomToggle.textContent = 'Switch to Zoom Viewer POV'; }
+    if (zoomHint) zoomHint.textContent = 'Currently: Your MacBook POV (Hold visible)';
+    if (zoomBar) zoomBar.classList.remove('on');
+  }
+  if (zoomToggle) zoomToggle.addEventListener('click', () => {
+    zoomHidden = !zoomHidden;
+    notch.classList.toggle('ghosted', zoomHidden);
+    if (zoomBar) zoomBar.classList.toggle('on', zoomHidden);
+    zoomToggle.className = zoomHidden ? 'pg-cta green' : 'pg-cta';
+    zoomToggle.textContent = zoomHidden ? 'Back to Your MacBook POV' : 'Switch to Zoom Viewer POV';
+    if (zoomHint) zoomHint.textContent = zoomHidden ? 'Zoom callers see ONLY your slide — zero trace of Hold!' : 'Currently: Your MacBook POV (Hold visible)';
+  });
 })();
 </script>
 
@@ -1548,7 +2076,9 @@ function tick(now) {
   hotKeys.forEach(kk => kk.material.emissiveIntensity = screenOn * (1 - m) * (.35 + .35 * Math.sin(time * 2.2)));
   op(off, 1 - Math.pow(screenOn, .6)); op(glare, 1 - m); op(vig, Math.pow(m, 4));
 
-  op(heroTxt, (1 - seg(u, .02, .35)) * (reduce ? 1 : seg(it, 2.0, 2.6))); tr(heroTxt, `translateY(${(-50 * seg(u, 0, .5)).toFixed(1)}px)`);
+  const heroOp = (1 - seg(u, .02, .35)) * (reduce ? 1 : seg(it, 2.0, 2.6));
+  op(heroTxt, heroOp); tr(heroTxt, `translateY(${(-50 * seg(u, 0, .5)).toFixed(1)}px)`);
+  sty(heroTxt, 'pointerEvents', heroOp > .45 ? 'auto' : 'none');
   op(hint, (1 - seg(u, 0, .08)) * seg(it, 2.4, 2.9));
   op(outTxt, seg(u, N - .45, N - .05)); sty(outTxt, 'pointerEvents', u > N - .3 ? 'auto' : 'none');
 
