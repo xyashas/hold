@@ -26,7 +26,7 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 const RATE_LIMIT_MAX_DEVICE_REQUESTS = 60;
 const RATE_LIMIT_MAX_IP_REQUESTS = 120;
 const MODEL_COOLDOWN_MS = 90 * 1000; // Skip 429/503/timed-out models briefly so responses stay fast
-const TOTAL_UPSTREAM_BUDGET_MS = 18_000; // Always respond before Vercel Edge's 25s cutoff
+const TOTAL_UPSTREAM_BUDGET_MS = 21_000; // Always respond before Vercel Edge's 25s cutoff
 
 // Per-isolate soft rate-limit buckets & model cooldown map.
 const deviceBuckets = new Map();
@@ -211,7 +211,7 @@ export default async function handler(req) {
     if (remainingBudget < 2000) break;
 
     const model = modelsToTry[i];
-    const desiredTimeout = i === 0 ? 5500 : 4000;
+    const desiredTimeout = i === 0 ? 11_000 : 3_500;
     const timeoutMs = Math.min(desiredTimeout, remainingBudget);
     const geminiURL = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
