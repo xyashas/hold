@@ -182,13 +182,15 @@ struct TrayChip: View {
     @State private var hop = false
 
     var body: some View {
+        let badgeFill: Color = pasted ? Theme.success : (isNext ? Theme.primaryFill : Theme.surface3)
+        let cardFill: Color = pasted ? Theme.success.opacity(0.10) : (isNext ? Theme.surface2 : Theme.surface1)
+        let cardStroke: Color = isNext
+            ? Color.white.opacity(0.84)
+            : (pasted ? Theme.success.opacity(0.32) : (hovering ? Theme.hairlineHover : Theme.hairline))
+
         HStack(spacing: 7) {
             ZStack {
-                Circle().fill(
-                    pasted
-                        ? Theme.success
-                        : (isNext ? Theme.primaryFill : Theme.surface3)
-                )
+                Circle().fill(badgeFill)
                 if pasted {
                     Image(systemName: "checkmark")
                         .font(.system(size: 8.5, weight: .bold))
@@ -259,23 +261,8 @@ struct TrayChip: View {
         }
         .padding(.leading, 8).padding(.trailing, hovering && !pasted ? 6 : 10)
         .frame(height: 40)
-        .background(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(
-                    pasted
-                        ? Theme.success.opacity(0.10)
-                        : (isNext ? Theme.surface2 : Theme.surface1)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(
-                    isNext
-                        ? Color.white.opacity(0.84)
-                        : (pasted ? Theme.success.opacity(0.32) : (hovering ? Theme.hairlineHover : Theme.hairline)),
-                    lineWidth: isNext ? 1.25 : 0.7
-                )
-        )
+        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(cardFill))
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(cardStroke, lineWidth: isNext ? 1.25 : 0.7))
         .offset(y: hop ? -5 : 0)
         .opacity(pasted ? 0.68 : 1)
         .onChange(of: pasted) { _, now in
@@ -302,6 +289,11 @@ struct ActionChip: View {
     @State private var hover = false
 
     var body: some View {
+        let fillColor: Color = prominent
+            ? (hover ? Color.white.opacity(0.92) : Theme.primaryFill)
+            : (hover ? Theme.surface3 : Theme.surface2)
+        let strokeColor: Color = prominent ? .white : (hover ? Theme.hairlineHover : Theme.hairline)
+
         HStack(spacing: 4.5) {
             Image(systemName: action.symbol)
                 .font(.system(size: compact ? 9 : 10, weight: .semibold))
@@ -312,19 +304,8 @@ struct ActionChip: View {
         .foregroundStyle(prominent ? Theme.primaryLabel : Theme.label1)
         .padding(.horizontal, compact ? 8.5 : 10.5)
         .frame(height: compact ? 23 : 27)
-        .background(
-            Capsule().fill(
-                prominent
-                    ? (hover ? Color.white.opacity(0.92) : Theme.primaryFill)
-                    : (hover ? Theme.surface3 : Theme.surface2)
-            )
-        )
-        .overlay(
-            Capsule().strokeBorder(
-                prominent ? Color.white : (hover ? Theme.hairlineHover : Theme.hairline),
-                lineWidth: 0.6
-            )
-        )
+        .background(Capsule().fill(fillColor))
+        .overlay(Capsule().strokeBorder(strokeColor, lineWidth: 0.6))
         .scaleEffect(hover ? 1.02 : 1)
         .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }
     }

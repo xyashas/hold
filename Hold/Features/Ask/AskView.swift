@@ -869,6 +869,10 @@ private struct AskActionChip: View {
     @State private var hover = false
 
     var body: some View {
+        let fg: Color = successTint ? .white : (prominent ? Theme.primaryLabel : Theme.label1)
+        let bg: Color = successTint ? Theme.success : (prominent ? Theme.primaryFill : (hover ? Theme.surface3 : Theme.surface2))
+        let stroke: Color = successTint ? Theme.success : (prominent ? .white : (hover ? Theme.hairlineHover : Theme.hairline))
+
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: symbol)
@@ -879,25 +883,12 @@ private struct AskActionChip: View {
                     Keycap(label: keycap, size: 14.5, lit: false, inverted: prominent && !successTint)
                 }
             }
-            .foregroundStyle(successTint ? Color.white : (prominent ? Theme.primaryLabel : Theme.label1))
+            .foregroundStyle(fg)
             .padding(.leading, 9.5)
             .padding(.trailing, keycap == nil ? 9.5 : 5)
             .frame(height: 25)
-            .background(
-                Capsule().fill(
-                    successTint
-                        ? Theme.success
-                        : (prominent ? Theme.primaryFill : (hover ? Theme.surface3 : Theme.surface2))
-                )
-            )
-            .overlay(
-                Capsule().strokeBorder(
-                    successTint
-                        ? Theme.success
-                        : (prominent ? Color.white : (hover ? Theme.hairlineHover : Theme.hairline)),
-                    lineWidth: 0.6
-                )
-            )
+            .background(Capsule().fill(bg))
+            .overlay(Capsule().strokeBorder(stroke, lineWidth: 0.6))
         }
         .buttonStyle(PressableStyle())
         .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hover = h } }

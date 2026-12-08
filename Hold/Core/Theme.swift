@@ -227,22 +227,17 @@ struct IconActionButton: View {
     @State private var hovering = false
 
     var body: some View {
+        let iconColor: Color = active ? .black : (hovering ? hoverTint : tint)
+        let fillColor: Color = active ? .white : (hovering ? hoverFill : Color.white.opacity(0.07))
+        let strokeColor: Color = active ? .white : Color.white.opacity(hovering ? 0.22 : 0.09)
+
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.43, weight: .semibold))
-                .foregroundStyle(active ? Color.black : (hovering ? hoverTint : tint))
+                .foregroundStyle(iconColor)
                 .frame(width: size, height: size)
-                .background(
-                    Circle()
-                        .fill(active ? Color.white : (hovering ? hoverFill : Color.white.opacity(0.07)))
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            active ? Color.white : Color.white.opacity(hovering ? 0.22 : 0.09),
-                            lineWidth: 0.6
-                        )
-                )
+                .background(Circle().fill(fillColor))
+                .overlay(Circle().strokeBorder(strokeColor, lineWidth: 0.6))
         }
         .buttonStyle(PressableStyle())
         .onHover { h in withAnimation(.easeOut(duration: 0.11)) { hovering = h } }
@@ -261,6 +256,13 @@ struct HardwareOrbButton: View {
     @State private var hovering = false
 
     var body: some View {
+        let iconColor: Color = active ? .black : (hovering ? .white : Color.white.opacity(0.82))
+        let fillColor: Color = active ? .white : (hovering ? Theme.surface2 : .black)
+        let strokeColor: Color = active ? .white : Color.white.opacity(hovering ? 0.26 : 0.13)
+        let badgeFg: Color = active ? .white : .black
+        let badgeBg: Color = active ? .black : .white
+        let badgeStroke: Color = active ? .white : .black
+
         Button {
             Feel.soft()
             action()
@@ -268,30 +270,21 @@ struct HardwareOrbButton: View {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: symbol)
                     .font(.system(size: 14.5, weight: .medium))
-                    .foregroundStyle(active ? Color.black : (hovering ? Color.white : Color.white.opacity(0.82)))
+                    .foregroundStyle(iconColor)
                     .frame(width: Theme.Notch.orbSize, height: Theme.Notch.orbSize)
-                    .background(
-                        Circle()
-                            .fill(active ? Color.white : (hovering ? Theme.surface2 : Color.black))
-                    )
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                active ? Color.white : Color.white.opacity(hovering ? 0.26 : 0.13),
-                                lineWidth: 0.75
-                            )
-                    )
+                    .background(Circle().fill(fillColor))
+                    .overlay(Circle().strokeBorder(strokeColor, lineWidth: 0.75))
                     .shadow(color: .black.opacity(0.55), radius: 12, y: 6)
 
                 if badgeCount > 0 {
                     Text("\(badgeCount)")
                         .font(.system(size: 9, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(active ? Color.white : Color.black)
+                        .foregroundStyle(badgeFg)
                         .padding(.horizontal, 4.5)
                         .frame(minWidth: 15, height: 15)
-                        .background(Capsule().fill(active ? Color.black : Color.white))
-                        .overlay(Capsule().strokeBorder(active ? Color.white : Color.black, lineWidth: 1))
+                        .background(Capsule().fill(badgeBg))
+                        .overlay(Capsule().strokeBorder(badgeStroke, lineWidth: 1))
                         .offset(x: 3, y: -3)
                 }
             }
